@@ -17,6 +17,7 @@ import dev.emi.emi.jemi.impl.JemiTooltipBuilder;
 import dev.emi.emi.runtime.EmiDrawContext;
 import dev.emi.emi.runtime.EmiLog;
 import mezz.jei.api.ingredients.IIngredientRenderer;
+import mezz.jei.api.ingredients.rendering.IIngredientRenderContext;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -80,10 +81,7 @@ public class JemiSlotWidget extends SlotWidget {
 			Bounds bounds = getBounds();
 			int xOff = bounds.x() + (bounds.width() - 16) / 2 + (16 - renderer.getWidth()) / 2;
 			int yOff = bounds.y() + (bounds.height() - 16) / 2 + (16 - renderer.getHeight()) / 2;
-			context.push();
-			context.matrices().translate(xOff, yOff);
-			renderer.render(context.raw(), typed.getIngredient());
-			context.pop();
+			renderer.render(context.raw(), typed.getIngredient(), xOff, yOff, IIngredientRenderContext.INGREDIENT);
 			return;
 		}
 		super.drawStack(context.raw(), mouseX, mouseY, delta);
@@ -110,16 +108,21 @@ public class JemiSlotWidget extends SlotWidget {
 				stack = js;
 			}
 		}
-		list.addAll(stack.getTooltip());
+		List<ClientTooltipComponent> base = stack.getTooltip();
 		if (slot.richTooltipCallback != null) {
 			try {
 				JemiTooltipBuilder tooltipBuilder = new JemiTooltipBuilder();
+				tooltipBuilder.addSlotTitle(stack.getEmiStacks().getFirst().getName(),
+						base.isEmpty() ? null : base.getFirst());
 				slot.richTooltipCallback.onRichTooltip(slot, tooltipBuilder);
-				list.addAll(tooltipBuilder.tooltip);
+				list.addAll(tooltipBuilder.toClientComponents());
+				if (base.size() > 1) list.addAll(base.subList(1, base.size()));
+				return;
 			} catch (Exception e) {
 				EmiLog.error("Error initializing JEI TooltipBuilder", e);
 			}
 		}
+		list.addAll(base);
 	}
 
 	@Override

@@ -18,6 +18,9 @@ import com.google.common.collect.Sets;
 
 import dev.emi.emi.EmiPort;
 import dev.emi.emi.api.EmiApi;
+import dev.emi.emi.recipe.EmiSubtypeInputs;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.Item;
 import dev.emi.emi.api.recipe.handler.EmiCraftContext;
 import dev.emi.emi.api.recipe.handler.EmiRecipeHandler;
 import dev.emi.emi.api.recipe.handler.StandardRecipeHandler;
@@ -127,6 +130,13 @@ public class EmiPlayerInventory {
 		Set<EmiRecipe> set = Sets.newHashSet();
 		for (EmiStack stack : inventory.keySet()) {
 			set.addAll(EmiApi.getRecipeManager().getRecipesByInput(stack));
+			// A recipe may have no other input to find it by. Keep browser lookup exact.
+			if (stack.getKey() instanceof Item item && Comparison.usesJeiItemSubtype(stack)
+					&& stack.get(DataComponents.CUSTOM_DATA) != null) {
+				for (EmiRecipe recipe : EmiApi.getRecipeManager().getRecipesByInput(EmiStack.of(item))) {
+					if (EmiSubtypeInputs.applies(recipe)) set.add(recipe);
+				}
+			}
 		}
 		return set.stream().filter(r -> !r.hideCraftable() && predicate.test(r) && r.getOutputs().size() > 0)
 			.map(r -> new EmiFavorite.Craftable(r))
@@ -142,14 +152,17 @@ public class EmiPlayerInventory {
 	}
 
 	public List<Boolean> getCraftAvailability(EmiRecipe recipe) {
+		if (EmiSubtypeInputs.applies(recipe)) {
+			return EmiSubtypeInputs.availability(recipe, List.copyOf(inventory.values()), 1);
+		}
 		Object2LongMap<EmiStack> used = new Object2LongOpenHashMap<>();
 		List<Boolean> states = Lists.newArrayList();
 		outer:
 		for (EmiIngredient ingredient : recipe.getInputs()) {
 			for (EmiStack stack : ingredient.getEmiStacks()) {
 				long desired = stack.getAmount();
-				if (inventory.containsKey(stack)) {
-					EmiStack identity = inventory.get(stack);
+				EmiStack identity = inventory.get(stack);
+				if (identity != null) {
 					long alreadyUsed = used.getOrDefault(identity, 0);
 					long available = identity.getAmount() - alreadyUsed;
 					if (available >= desired) {
@@ -169,6 +182,9 @@ public class EmiPlayerInventory {
 	}
 
 	public boolean canCraft(EmiRecipe recipe, long amount) {
+		if (EmiSubtypeInputs.applies(recipe)) {
+			return !EmiSubtypeInputs.availability(recipe, List.copyOf(inventory.values()), amount).contains(false);
+		}
 		Object2LongMap<EmiStack> used = new Object2LongOpenHashMap<>();
 		outer:
 		for (EmiIngredient ingredient : recipe.getInputs()) {
@@ -177,8 +193,8 @@ public class EmiPlayerInventory {
 			}
 			for (EmiStack stack : ingredient.getEmiStacks()) {
 				long desired = stack.getAmount() * amount;
-				if (inventory.containsKey(stack)) {
-					EmiStack identity = inventory.get(stack);
+				EmiStack identity = inventory.get(stack);
+				if (identity != null) {
 					long alreadyUsed = used.getOrDefault(identity, 0);
 					long available = identity.getAmount() - alreadyUsed;
 					if (available >= desired) {

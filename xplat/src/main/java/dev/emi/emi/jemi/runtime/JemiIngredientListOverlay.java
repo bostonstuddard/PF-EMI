@@ -14,10 +14,16 @@ import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.runtime.IIngredientListOverlay;
 
-public class JemiIngredientListOverlay implements IIngredientListOverlay {
+public class JemiIngredientListOverlay extends JemiOverlay implements IIngredientListOverlay {
+	public JemiIngredientListOverlay() {
+		super(SidebarType.INDEX);
+	}
 
 	@Override
 	public Optional<ITypedIngredient<?>> getIngredientUnderMouse() {
+		if (!isListDisplayed()) {
+			return Optional.empty();
+		}
 		EmiStackInteraction stack = EmiScreenManager.getHoveredStack(EmiScreenManager.lastMouseX, EmiScreenManager.lastMouseY, false);
 		if (stack instanceof EmiScreenManager.SidebarEmiStackInteraction sesi && sesi.getType() == SidebarType.INDEX && sesi.getStack().getEmiStacks().size() == 1) {
 			return JemiUtil.getTyped(stack.getStack().getEmiStacks().get(0));
@@ -35,20 +41,16 @@ public class JemiIngredientListOverlay implements IIngredientListOverlay {
 	}
 
 	@Override
-	public boolean isListDisplayed() {
-		return !EmiScreenManager.isDisabled() && EmiScreenManager.hasSidebarAvailable(SidebarType.INDEX);
-	}
-
-	@Override
 	public boolean hasKeyboardFocus() {
-		return EmiScreenManager.search.isFocused();
+		return isListDisplayed() && EmiScreenManager.search.isFocused();
 	}
 
 	@Override
 	public <T> List<T> getVisibleIngredients(IIngredientType<T> ingredientType) {
 		SidebarPanel panel = EmiScreenManager.getPanelFor(SidebarType.INDEX);
-		if (panel != null) {
-			return panel.space.getPage(panel.page).stream()
+		if (panel != null && isListDisplayed()) {
+			return panel.space.getPage(getPageIndex()).stream()
+				.filter(i -> !i.getEmiStacks().isEmpty())
 				.map(i -> JemiUtil.getTyped(i.getEmiStacks().get(0)))
 				.filter(Optional::isPresent).map(Optional::get)
 				.map(i -> i.getIngredient(ingredientType))

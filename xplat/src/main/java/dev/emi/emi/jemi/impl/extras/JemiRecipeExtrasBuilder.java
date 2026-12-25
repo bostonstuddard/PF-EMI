@@ -203,7 +203,16 @@ public class JemiRecipeExtrasBuilder implements IRecipeExtrasBuilder {
 
 	@Override
 	public ITextWidget addText(List<FormattedText> text, int maxWidth, int maxHeight) {
-		return new JemiTextWidget(text, maxWidth, maxHeight);
+		JemiTextWidget label = new JemiTextWidget(text, maxWidth, maxHeight);
+		addEmi(new JemiWidgetBuilder(maxWidth, maxHeight, (self, holder) -> label.addTo(holder)));
+		return label;
+	}
+
+	@Override
+	public ITextWidget addCookingExperienceText(float experience, int maxWidth, int maxHeight) {
+		var text = net.minecraft.network.chat.Component.translatable("gui.jei.category.smelting.experience", experience);
+		return addText(text, maxWidth, maxHeight).setColor(mezz.jei.common.gui.JeiGuiColors.getColor(
+			mezz.jei.common.gui.JeiGuiColors.GuiColor.RECIPE_COOKING_EXPERIENCE_TEXT));
 	}
 
 	private IPlaceable<?> addEmiTexture(EmiTexture texture) {

@@ -19,7 +19,7 @@ public class EmiForge {
         EmiMain.init();
         EmiPacketHandler.init();
         if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT) {
-            FMLClientSetupEvent.getBus(context.getModBusGroup()).addListener(event -> EmiClientForge.init());
+            FMLClientSetupEvent.getBus(context.getModBusGroup()).addListener(event -> EmiClientForge.init(context));
         }
         EmiNetwork.initServer((player, packet) -> {
             if (EmiPacketHandler.CHANNEL.isRemotePresent(player.connection.getConnection())) {

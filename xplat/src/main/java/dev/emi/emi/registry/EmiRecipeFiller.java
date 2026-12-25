@@ -22,6 +22,7 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 
 import dev.emi.emi.api.EmiApi;
+import dev.emi.emi.recipe.EmiSubtypeInputs;
 import dev.emi.emi.api.recipe.EmiPlayerInventory;
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.recipe.handler.EmiCraftContext;
@@ -136,6 +137,10 @@ public class EmiRecipeFiller {
 			if (handler != null) {
 				List<Slot> slots = handler.getInputSources(screenHandler);
 				List<Slot> craftingSlots = handler.getCraftingSlots(recipe, screenHandler);
+				if (EmiSubtypeInputs.applies(recipe)) {
+					return EmiSubtypeInputs.fill(recipe, slots, craftingSlots,
+							(long) amount + batchesAlreadyPresent(recipe, handler, screen));
+				}
 				List<EmiIngredient> ingredients = recipe.getInputs();
 				List<DiscoveredItem> discovered = Lists.newArrayList();
 				Object2IntMap<EmiStack> weightDivider = new Object2IntOpenHashMap<>();
@@ -152,7 +157,7 @@ public class EmiRecipeFiller {
 						slotLoop:
 						for (Slot s : slots) {
 							ItemStack ss = s.getItem();
-							if (EmiStack.of(s.getItem()).isEqual(stack)) {
+							if (EmiStack.of(ss).isEqual(stack)) {
 								for (DiscoveredItem di : d) {
 									if (ItemStack.isSameItemSameComponents(ss, di.stack)) {
 										di.amount += ss.getCount();
@@ -270,6 +275,7 @@ public class EmiRecipeFiller {
 		long amount = Long.MAX_VALUE;
 		outer:
 		for (int i = 0; i < inputs.size(); i++) {
+			if (i >= stacks.size()) return 0;
 			EmiIngredient input = inputs.get(i);
 			if (input.isEmpty()) {
 				if (stacks.get(i).isEmpty()) {
@@ -277,15 +283,13 @@ public class EmiRecipeFiller {
 				}
 				return 0;
 			}
-			if (i >= stacks.size()) {
-				return 0;
-			}
 			EmiStack es = EmiStack.of(stacks.get(i));
 			for (EmiStack v : input.getEmiStacks()) {
 				if (v.isEmpty()) {
 					continue;
 				}
-				if (v.isEqual(es) && es.getAmount() >= v.getAmount()) {
+				if (es.getAmount() >= v.getAmount() && (v.isEqual(es)
+						|| (EmiSubtypeInputs.accepts(recipe, i, v, es)))) {
 					amount = Math.min(amount, es.getAmount() / v.getAmount());
 					continue outer;
 				}

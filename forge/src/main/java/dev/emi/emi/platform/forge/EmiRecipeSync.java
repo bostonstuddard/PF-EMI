@@ -72,7 +72,7 @@ public final class EmiRecipeSync {
                 // framing allows us to skip just that entry and keep decoding.
                 try {
                     int format = bytes[0] & 0xFF;
-                    RecipeHolder<?> recipe = decodeRecipe(bytes, buf.registryAccess());
+                    RecipeHolder<?> recipe = decodeRecipe(bytes, buf);
                     recipes.add(new EncodedRecipe(recipe, bytes, format));
                 } catch (RuntimeException ex) {
                     EmiLog.warn("Forge could not decode one synced EMI recipe; "
@@ -103,7 +103,7 @@ public final class EmiRecipeSync {
             // sometimes reject as "Ingredients can't be empty".
             ResourceKey.streamCodec(Registries.RECIPE).encode(buf, holder.id());
             String json = Recipe.DIRECT_CODEC.encodeStart(
-                    RegistryOps.create(JsonOps.INSTANCE, buf.registryAccess()),
+                    RegistryOps.create(JsonOps.INSTANCE, buf.registries()),
                     holder.value()).getOrThrow().toString();
             buf.writeUtf(json, MAX_JSON_CHARS);
         } else {
@@ -111,8 +111,10 @@ public final class EmiRecipeSync {
         }
     }
 
-    private static RecipeHolder<?> decodeRecipe(byte[] bytes, RegistryAccess access) {
-        RegistryFriendlyByteBuf payload = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(bytes), access);
+    private static RecipeHolder<?> decodeRecipe(byte[] bytes, RegistryFriendlyByteBuf context) {
+        // Preserve the connection's registry lookups and numeric ID mappings for each isolated entry.
+        RegistryFriendlyByteBuf payload = new RegistryFriendlyByteBuf(
+                Unpooled.wrappedBuffer(bytes), context.registries(), context.ids());
         try {
             int format = payload.readUnsignedByte();
             RecipeHolder<?> recipe;
@@ -122,7 +124,7 @@ public final class EmiRecipeSync {
                 ResourceKey<Recipe<?>> id = ResourceKey.streamCodec(Registries.RECIPE).decode(payload);
                 String json = payload.readUtf(MAX_JSON_CHARS);
                 Recipe<?> value = Recipe.DIRECT_CODEC.parse(
-                        RegistryOps.create(JsonOps.INSTANCE, access),
+                        RegistryOps.create(JsonOps.INSTANCE, payload.registries()),
                         JsonParser.parseString(json)).getOrThrow();
                 recipe = new RecipeHolder<>(id, value);
             } else {
@@ -147,7 +149,7 @@ public final class EmiRecipeSync {
             }
             byte[] bytes = new byte[payload.readableBytes()];
             payload.getBytes(payload.readerIndex(), bytes);
-            RecipeHolder<?> roundtrip = decodeRecipe(bytes, access);
+            RecipeHolder<?> roundtrip = decodeRecipe(bytes, payload);
             if (!roundtrip.id().equals(holder.id())) {
                 throw new IllegalArgumentException("Recipe ID changed during roundtrip");
             }
@@ -236,7 +238,7 @@ public final class EmiRecipeSync {
         }
         if (!batch.isEmpty() || result.isEmpty()) result.add(List.copyOf(batch));
         EmiLog.info("Forge recipe sync: " + (recipes.size() - omitted) + "/" + recipes.size()
-                + " recipes encoded; " + recovered + " required 26.3 data-pack codec fallback"
+                + " recipes encoded; " + recovered + " required 26.4 data-pack codec fallback"
                 + (omitted > 0 ? "; " + omitted + " still unsupported" : "; no omissions"));
         if (omitted > 0) {
             EmiLog.warn("Forge recipe sync omitted " + omitted + " of " + recipes.size()

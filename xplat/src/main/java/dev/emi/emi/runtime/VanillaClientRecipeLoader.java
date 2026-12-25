@@ -1,17 +1,22 @@
 package dev.emi.emi.runtime;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 
 import dev.emi.emi.EmiSyncedRecipeMaps;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
@@ -23,6 +28,7 @@ import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.FallbackResourceManager;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.tags.TagKey;
 import net.minecraft.tags.TagLoader;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -51,12 +57,10 @@ public final class VanillaClientRecipeLoader {
             // Keep an independent vanilla tag snapshot for EMI's browser.
             // Do not mutate the remote server's registry/tag state.
             VanillaRecipeTags.load(resources);
-            RegistryAccess.Frozen frozen = registryAccess.freeze();
-            List<Registry.PendingTags<?>> pendingTags =
-                    TagLoader.loadTagsForExistingRegistries(resources, frozen);
-            List<HolderLookup.RegistryLookup<?>> lookups =
-                    TagLoader.buildUpdatedLookups(frozen, pendingTags);
-            HolderLookup.Provider provider = HolderLookup.Provider.create(lookups.stream());
+            // The vanilla pending lookup exposes unbound named sets until applied.
+            // Bind private sets instead; applying pending tags would change the server connection.
+            HolderLookup.Provider provider = HolderLookup.Provider.create(registryAccess.registries()
+                    .<HolderLookup.RegistryLookup<?>>map(entry -> fallbackLookup(resources, entry.value())));
             RegistryOps<JsonElement> ops = provider.createSerializationContext(JsonOps.INSTANCE);
             // Minecraft 26.3 removed SimpleJsonResourceReloadListener.scanDirectory.
             // Enumerate the bundled recipe JSON files directly and decode them
@@ -105,5 +109,42 @@ public final class VanillaClientRecipeLoader {
                 + ", smithing=" + map.byType(RecipeType.SMITHING).size()
                 + ", brewing=" + map.byType(RecipeType.BREWING).size());
         return map;
+    }
+
+    private static <T> HolderLookup.RegistryLookup<T> fallbackLookup(ResourceManager resources, Registry<T> registry) {
+        var contents = TagLoader.loadTagsForRegistry(resources, registry.key(), (id, required) -> registry.get(id));
+        if (contents.isEmpty()) {
+            return registry;
+        }
+
+        Map<TagKey<T>, HolderSet.Named<T>> tags = new HashMap<>();
+        contents.forEach((key, values) -> tags.put(key, new BoundRecipeTag<>(registry, key, values)));
+        return new FallbackLookup<>(registry, tags);
+    }
+
+    private record FallbackLookup<T>(HolderLookup.RegistryLookup<T> parent, Map<TagKey<T>, HolderSet.Named<T>> tags)
+            implements HolderLookup.RegistryLookup.Delegate<T> {
+        @Override
+        public Optional<HolderSet.Named<T>> get(TagKey<T> key) {
+            return Optional.ofNullable(tags.get(key));
+        }
+
+        @Override
+        public Stream<HolderSet.Named<T>> listTags() {
+            return tags.values().stream();
+        }
+    }
+
+    private static final class BoundRecipeTag<T> extends HolderSet.Named<T> {
+        private BoundRecipeTag(Registry<T> registry, TagKey<T> key, List<Holder<T>> values) {
+            super(registry, key);
+            bind(values);
+        }
+
+        @Override
+        public boolean contains(Holder<T> holder) {
+            // The shared element holders still carry the server's tag membership.
+            return contents().contains(holder);
+        }
     }
 }

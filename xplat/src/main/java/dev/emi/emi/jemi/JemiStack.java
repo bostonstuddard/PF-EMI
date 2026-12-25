@@ -12,6 +12,7 @@ import dev.emi.emi.jemi.impl.JemiTooltipBuilder;
 import dev.emi.emi.runtime.EmiDrawContext;
 import mezz.jei.api.ingredients.IIngredientHelper;
 import mezz.jei.api.ingredients.IIngredientRenderer;
+import mezz.jei.api.ingredients.rendering.IIngredientRenderContext;
 import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.IIngredientTypeWithSubtypes;
 import mezz.jei.api.ingredients.subtypes.UidContext;
@@ -52,10 +53,8 @@ public class JemiStack<T> extends EmiStack {
 		EmiDrawContext context = EmiDrawContext.wrap(raw);
 		int xOff = (16 - renderer.getWidth()) / 2;
 		int yOff = (16 - renderer.getHeight()) / 2;
-		context.push();
-		context.matrices().translate(x + xOff, y + yOff);
-		renderer.render(context.raw(), ingredient);
-		context.pop();
+		renderer.render(context.raw(), ingredient, x + xOff, y + yOff,
+			(flags & RENDER_AMOUNT) != 0 ? IIngredientRenderContext.INGREDIENT : IIngredientRenderContext.ICON);
 	}
 
 	@Override
@@ -87,7 +86,7 @@ public class JemiStack<T> extends EmiStack {
 	@SuppressWarnings("removal")
 	@Override
 	public List<Component> getTooltipText() {
-		return renderer.getTooltip(ingredient, TooltipFlag.NORMAL);
+		return renderer.getTooltip(ingredient, net.minecraft.world.item.Item.TooltipContext.of(Minecraft.getInstance().level), Minecraft.getInstance().player, TooltipFlag.NORMAL);
 	}
 
 	// See above: migrate with the JEI 26.3 tooltip context API in a tested follow-up.
@@ -97,8 +96,8 @@ public class JemiStack<T> extends EmiStack {
 		List<ClientTooltipComponent> list = Lists.newArrayList();
 		Minecraft client = Minecraft.getInstance();
 		JemiTooltipBuilder builder = new JemiTooltipBuilder();
-		renderer.getTooltip(builder, ingredient, client.options.advancedItemTooltips ? TooltipFlag.ADVANCED : TooltipFlag.NORMAL);
-		list.addAll(builder.tooltip);
+		renderer.getTooltip(builder, ingredient, net.minecraft.world.item.Item.TooltipContext.of(client.level), client.player, client.options.advancedItemTooltips ? TooltipFlag.ADVANCED : TooltipFlag.NORMAL);
+		list.addAll(builder.toClientComponents());
 
 		Identifier id = getId();
 		if (EmiConfig.appendModId && id != null) {

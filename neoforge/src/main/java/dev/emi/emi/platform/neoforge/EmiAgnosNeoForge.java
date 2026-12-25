@@ -37,6 +37,7 @@ import dev.emi.emi.runtime.EmiLog;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -53,6 +54,7 @@ import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLLoader;
@@ -205,8 +207,8 @@ public class EmiAgnosNeoForge extends EmiAgnos {
 
 	@Override
 	protected boolean isFloatyFluidAgnos(FluidEmiStack stack) {
-		FluidStack fs = new FluidStack(stack.getKeyOfType(Fluid.class).builtInRegistryHolder(), 1000, stack.getComponentChanges());
-		return fs.getFluid().getFluidType().isLighterThanAir();
+		Fluid fluid = stack.getKeyOfType(Fluid.class);
+		return fluid != Fluids.EMPTY && fluid.builtInRegistryHolder().is(Tags.Fluids.LIGHTER_THAN_AIR);
 	}
 
 	@Override
@@ -215,12 +217,9 @@ public class EmiAgnosNeoForge extends EmiAgnos {
 		Minecraft client = Minecraft.getInstance();
 		net.minecraft.client.renderer.block.FluidModel fluidModel = client.getModelManager().getFluidStateModelSet().get(fluid.defaultFluidState());
 		TextureAtlasSprite sprite = fluidModel.stillMaterial().sprite();
-		int color = -1;
-		if (fluidModel.tintSource() instanceof net.neoforged.neoforge.client.fluid.FluidTintSource fluidTintSource) {
-			color = fluidTintSource.color(fluid.defaultFluidState());
-		} else if (fluidModel.tintSource() != null) {
-			color = fluidModel.tintSource().color(fluid.defaultFluidState().createLegacyBlock());
-		}
+		var tintSource = fluidModel.fluidTintSource();
+		int color = tintSource == null ? -1 : tintSource.colorAsStack(
+			new FluidStack(fluid.builtInRegistryHolder(), 1000, stack.getComponentChanges()));
 		EmiRenderHelper.drawTintedSprite(draw, sprite, color, x, y, xOff, yOff, width, height);
 	}
 

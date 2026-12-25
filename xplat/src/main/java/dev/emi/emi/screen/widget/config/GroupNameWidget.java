@@ -55,7 +55,7 @@ public class GroupNameWidget extends Entry {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (isMouseOver(event.x(), event.y())) {
 			collapsed = !collapsed;
-			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
 			return true;
 		}
 		return false;

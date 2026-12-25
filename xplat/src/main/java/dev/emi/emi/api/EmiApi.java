@@ -154,7 +154,7 @@ public class EmiApi {
 				= mapRecipes(Stream.concat(
 						pruneUses(getRecipeManager().getRecipesByInput(zero), stack).stream(),
 						EmiRecipes.byWorkstation.getOrDefault(zero, List.of()).stream()).distinct().toList());
-			setPages(map, stack);
+			setPages(map, stack, true);
 		}
 	}
 
@@ -237,7 +237,11 @@ public class EmiApi {
 		return true;
 	}
 
-	private static void setPages(Map<EmiRecipeCategory, List<EmiRecipe>> recipes, EmiIngredient stack) {
+	public static void setPages(Map<EmiRecipeCategory, List<EmiRecipe>> recipes, EmiIngredient stack) {
+		setPages(recipes, stack, false);
+	}
+
+	private static void setPages(Map<EmiRecipeCategory, List<EmiRecipe>> recipes, EmiIngredient stack, boolean uses) {
 		recipes = recipes.entrySet().stream().filter(e -> !e.getValue().isEmpty())
 			.collect(Collectors.toMap(e -> e.getKey(), e -> e.getValue()));
 		if (!recipes.isEmpty()) {
@@ -256,6 +260,10 @@ public class EmiApi {
 				RecipeScreen n = new RecipeScreen(rs.old, recipes);
 				client.gui.setScreen(n);
 				n.focusCategory(rs.getFocusedCategory());
+			}
+			if (client.gui.screen() instanceof RecipeScreen opened) {
+				opened.lookupIngredient = stack;
+				opened.lookupUses = uses;
 			}
 		}
 	}

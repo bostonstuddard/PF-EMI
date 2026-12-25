@@ -14,7 +14,6 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.ProjectionType;
@@ -50,7 +49,7 @@ public class EmiScreenshotRecorder {
 		GpuTexture colorTexture = framebuffer.getColorTexture();
 		if (colorTexture != null) {
 			try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder()
-					.createRenderPass(() -> "EMI Screenshot", framebuffer.getColorTextureView(), Optional.empty())) {
+					.createRenderPass(() -> "EMI Screenshot", net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY, framebuffer.getColorTextureView(), Optional.empty())) {
 				Matrix4fStack view = RenderSystem.getModelViewStack();
 				view.pushMatrix();
 				view.identity();
@@ -108,32 +107,8 @@ public class EmiScreenshotRecorder {
 	}
 
 	private static void takeScreenshot(RenderTarget framebuffer, Consumer<NativeImage> consumer) {
-		int i = framebuffer.width;
-		int j = framebuffer.height;
-		GpuTexture gputexture = framebuffer.getColorTexture();
-		if (gputexture == null) {
-			return;
-		}
-		int usage = GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST;
-		GpuBuffer gpubuffer = RenderSystem.getDevice()
-			.createBuffer(() -> "EMI Screenshot buffer", usage, i * j * gputexture.getFormat().blockSize());
-		CommandEncoder commandencoder = RenderSystem.getDevice().createCommandEncoder();
-		commandencoder.copyTextureToBuffer(gputexture, gpubuffer, 0, () -> {
-			try (GpuBufferSlice.MappedView mappedview = gpubuffer.map(true, false)) {
-				NativeImage nativeimage = new NativeImage(i, j, false);
-
-				for (int i1 = 0; i1 < j; i1++) {
-					for (int j1 = 0; j1 < i; j1++) {
-						int k1 = mappedview.data().getInt((j1 + i1 * i) * gputexture.getFormat().blockSize());
-						nativeimage.setPixelABGR(j1, j - i1 - 1, k1 | 0xFF000000);
-					}
-				}
-
-				consumer.accept(nativeimage);
-			}
-
-			gpubuffer.close();
-		}, 0);
+		// Let vanilla synchronize the GPU readback before mapping the image.
+		net.minecraft.client.Screenshot.takeScreenshot(framebuffer, consumer);
 	}
 
 	private static String getScreenshotFilename(File directory, String path) {

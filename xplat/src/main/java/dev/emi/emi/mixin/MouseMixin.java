@@ -44,7 +44,7 @@ public class MouseMixin {
                 ci.cancel();
             }
         } catch (Exception e) {
-            EmiLog.error("Error handling 26.3 recipe-screen mouse event", e);
+            EmiLog.error("Error handling 26.4 recipe-screen mouse event", e);
         }
     }
 

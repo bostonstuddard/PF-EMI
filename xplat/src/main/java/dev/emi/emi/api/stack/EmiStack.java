@@ -10,7 +10,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
-import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import org.jetbrains.annotations.Nullable;
@@ -206,9 +205,6 @@ public abstract class EmiStack implements EmiIngredient {
 	}
 
 	public static EmiStack of(Fluid fluid, DataComponentPatch componentChanges, long amount) {
-		if (fluid instanceof FlowingFluid ff && ff.getSource() != Fluids.EMPTY) {
-			fluid = ff.getSource();
-		}
 		if (fluid == Fluids.EMPTY) {
 			return EmiStack.EMPTY;
 		}

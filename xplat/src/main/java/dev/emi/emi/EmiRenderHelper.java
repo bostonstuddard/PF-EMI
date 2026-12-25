@@ -10,7 +10,7 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -73,7 +73,7 @@ public class EmiRenderHelper {
 			return;
 		}
 		int tint = color == -1 ? -1 : (0xFF000000 | color);
-		((GuiGraphicsAccessor) draw).invokeBlitSprite(RenderPipelines.GUI_TEXTURED, sprite, 16, 16, xOff, yOff, x, y, width, height, tint);
+		((GuiGraphicsAccessor) draw).invokeBlitSprite(GuiPipeline.TEXTURED, sprite, 16, 16, xOff, yOff, x, y, width, height, tint);
 	}
 
 	public static void drawScroll(EmiDrawContext context, int x, int y, int width, int height, int progress, int total, int color) {
@@ -164,7 +164,7 @@ public class EmiRenderHelper {
 		context.enableDepthTest();
 		context.resetColor();
 		List<ClientTooltipComponent> finalMutable = mutable;
-		context.deferTooltip(() -> context.raw().tooltip(CLIENT.font, finalMutable, x, finalY, positioner, null, true));
+		context.deferTooltip(() -> context.raw().tooltip(CLIENT.font, finalMutable, x, finalY, positioner, null, 1));
 	}
 
 	public static void drawSlotHightlight(EmiDrawContext context, int x, int y, int w, int h, int z) {

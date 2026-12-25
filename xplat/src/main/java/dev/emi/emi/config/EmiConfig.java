@@ -617,7 +617,7 @@ public class EmiConfig {
 					commentText += "\t/**\n";
 					for (FormattedText line : wrapper.splitLines(comment.value(), 80, Style.EMPTY)) {
 						commentText += "\t * ";
-						commentText += line.getString();
+						commentText += line.getString(Integer.MAX_VALUE);
 						commentText += "\n";
 					}
 					commentText += "\t */\n";

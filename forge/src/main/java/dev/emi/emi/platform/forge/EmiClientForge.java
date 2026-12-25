@@ -6,7 +6,6 @@ import java.util.Map;
 
 import dev.emi.emi.data.EmiData;
 import dev.emi.emi.runtime.EmiLog;
-import dev.emi.emi.mixin.accessor.HandledScreenAccessor;
 import dev.emi.emi.network.EmiNetwork;
 import dev.emi.emi.platform.EmiClient;
 import dev.emi.emi.runtime.EmiDrawContext;
@@ -26,7 +25,8 @@ import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.ContainerScreenEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.network.PacketDistributor;
 
@@ -36,11 +36,11 @@ public final class EmiClientForge {
 
     private static final Map<Integer, MouseButtonInfo> pressedButtons = new HashMap<>();
 
-    public static void init() {
+    public static void init(ModLoadingContext context) {
         StackBatcher.EXTRA_RENDER_LAYERS.addAll(Arrays.stream(ForgeRenderTypes.values()).map(ForgeRenderTypes::get).toList());
         EmiClient.init();
         EmiNetwork.initClient(packet -> EmiPacketHandler.CHANNEL.send(packet, PacketDistributor.SERVER.noArg()));
-        MinecraftForge.registerConfigScreen(ConfigScreen::new);
+        ConfigScreenFactory.register(context, ConfigScreen::new);
 
         TagsUpdatedEvent.BUS.addListener(event -> {
             if (Minecraft.getInstance().level != null && EmiAgnosForge.hasReceivedRecipes()) {
@@ -151,11 +151,10 @@ public final class EmiClientForge {
     private static void renderScreenForeground(ContainerScreenEvent.Render.Foreground event) {
         EmiDrawContext ctx = EmiDrawContext.wrap(event.getGuiGraphics());
         var screen = event.getContainerScreen();
-        if (EmiScreenBase.of(screen) != null) {
+        if (!EmiScreenBase.of(screen).isEmpty()) {
             ctx.push();
-            HandledScreenAccessor position = (HandledScreenAccessor) screen;
-            ctx.matrices().translate(-position.getX(), -position.getY());
-            EmiScreenManager.render(ctx, event.getMouseX(), event.getMouseY(), Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
+            // Forge posts Foreground after extractSlots, with the inventory pose restored.
+            EmiScreenManager.render(ctx, event.getGuiGraphics().mouseX(), event.getGuiGraphics().mouseY(), event.getGuiGraphics().partialTicks());
             ctx.pop();
         }
     }
@@ -164,9 +163,9 @@ public final class EmiClientForge {
         EmiDrawContext ctx = EmiDrawContext.wrap(event.getGuiGraphics());
         Screen screen = event.getScreen();
         if (!(screen instanceof AbstractContainerScreen<?>)) return;
-        if (EmiScreenBase.of(screen) != null) {
+        if (!EmiScreenBase.of(screen).isEmpty()) {
             ctx.push();
-            EmiScreenManager.drawForeground(ctx, event.getMouseX(), event.getMouseY(), Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
+            EmiScreenManager.drawForeground(ctx, event.getGuiGraphics().mouseX(), event.getGuiGraphics().mouseY(), event.getGuiGraphics().partialTicks());
             ctx.pop();
         }
         ctx.flushDeferredTooltips();

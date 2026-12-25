@@ -62,6 +62,7 @@ import dev.emi.emi.screen.widget.config.SubGroupNameWidget;
 import dev.emi.emi.search.EmiSearch;
 
 public class ConfigScreen extends Screen {
+	private EmiNameWidget nameWidget;
 	private static final int maxWidth = 240;
 	private Screen last;
 	private ConfigSearch search;
@@ -136,11 +137,10 @@ public class ConfigScreen extends Screen {
 		}
 
 		list = new ListWidget(minecraft, width, height, 40, height - 60);
-		this.addRenderableOnly(new EmiNameWidget(width / 2, 16));
+		nameWidget = new EmiNameWidget(width / 2, 16);
 		int w = Math.min(400, width - 40) / 4 * 4;
 		int x = (width - w) / 2;
 		search = new ConfigSearch(x + 3, height - 51, w / 2 - 4, 18);
-		this.addRenderableOnly(search.field);
 		this.resetButton = EmiPort.newButton(x + 2, height - 30, w / 2 - 2, 20, EmiPort.translatable("gui.done"), button -> {
 			EmiConfig.loadConfig(QDCSS.load("revert", originalConfig));
 			Minecraft client = Minecraft.getInstance();
@@ -159,10 +159,10 @@ public class ConfigScreen extends Screen {
 		}, () -> (EmiConfig.useGlobalConfig ? 40 : 0), () -> {
 			return (List<Component>) (Object) Arrays.stream(I18n.get("tooltip.emi.config.global").split("\n"))
 				.map(s -> minecraft.font.getSplitter().splitLines(FormattedText.of(s), maxWidth, Style.EMPTY))
-				.flatMap(l -> l.stream()).map(v -> EmiPort.literal(v.getString())).toList();
+				.flatMap(l -> l.stream()).map(EmiPort::copyText).toList();
 		}));
 		this.addRenderableWidget(resetButton);
-		this.addWidget(search.field);
+		this.addRenderableWidget(search.field);
 
 		try {
 			String lastGroup = "";
@@ -365,11 +365,15 @@ public class ConfigScreen extends Screen {
 	}
 	
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor raw, int mouseX, int mouseY, float delta) {
+	public void extractRenderState(GuiGraphicsExtractor raw) {
+		int mouseX = raw.mouseX();
+		int mouseY = raw.mouseY();
+		float delta = raw.partialTicks();
 		EmiDrawContext context = EmiDrawContext.wrap(raw);
 		list.setScrollAmount(list.getScrollAmount());
-		list.extractRenderState(context.raw(), mouseX, mouseY, delta);
-		super.extractRenderState(context.raw(), mouseX, mouseY, delta);
+		list.extractRenderState(context.raw());
+		super.extractRenderState(context.raw());
+		nameWidget.extractRenderState(raw);
 		if (list.getHoveredEntry() != null) {
 			EmiRenderHelper.drawTooltip(this, context, list.getHoveredEntry().getTooltip(mouseX, mouseY), mouseX, mouseY, Math.min(width / 2 - 16, maxWidth));
 		}

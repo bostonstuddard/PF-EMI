@@ -9,6 +9,7 @@ import dev.emi.emi.api.EmiInitRegistry;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
 import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.platform.EmiAgnos;
 import dev.emi.emi.registry.EmiStackList;
 import dev.emi.emi.registry.EmiTags;
 import dev.emi.emi.runtime.EmiClientRecipeFallback;
@@ -41,6 +42,12 @@ public final class EmiDiscoveryPlugin implements EmiPlugin {
         // If the vanilla plugin aborted during crafting translation, its later
         // categories and synthetic sections would otherwise remain empty.
         safely("vanilla recipe categories", () -> EmiVanillaRecipeRecovery.register(registry));
+        safely("Modest Meals", () -> {
+            if (EmiAgnos.isModLoaded("modest_meals")) ModestMealsRecipes.register(registry);
+        });
+        safely("Modest Magic", () -> {
+            if (EmiAgnos.isModLoaded("modestmagic")) ModestMagicRecipes.register(registry);
+        });
         EmiVanillaDiscovery.registerCategories(registry);
         Set<Item> hiddenItems = Stream.concat(
             EmiTagKey.of(EmiPort.getItemRegistry(), EmiTags.HIDDEN_FROM_RECIPE_VIEWERS).stream(),

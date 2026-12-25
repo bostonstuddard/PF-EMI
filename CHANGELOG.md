@@ -1,5 +1,17 @@
 # PF-EMI — Master Changelog and Patch History
 
+## PF-EMI 3.0.0 for Minecraft 26.3
+
+- Fixed Craftables and grid filling for Matcha’s Bedrock Buster (#9). Standard shaped and shapeless recipes with custom-data outputs can now use eligible JEI subtypes that the original vanilla ingredient accepts. Exact items take priority, and repeated slots share the available quantities.
+- Fixed Create Fly chance lines and other JEI tooltip callbacks that insert text after the item name (#10). Multiple callbacks can edit the same list.
+- Updated default recipe trees for all 134 brewable potion outputs in vanilla 26.3, including splash and lingering conversions (#11).
+- Loaded bundled vanilla tags separately for the client-only recipe browser. Synchronized server recipes still take priority (#12).
+- Added recipe displays for Modest Meals and Modest Magic on 26.3 (#13). The meal pages use the mod’s current filling rules. Infusion pages require synced recipes. Tablet smithing shows compatible bases paired with their enchanted results. These pages do not automate crafting.
+- Guarded recipe tree actions for recipes without outputs and filtered JEI’s internal tag information categories.
+- Added Korean localization and updated Japanese and Simplified Chinese text.
+
+Use JDK 25 and run `build.bat` on Windows or `./build.sh` on Linux. The build writes one JAR per loader to `release/`.
+
 ## Unreleased — PF-EMI 1.1 Dev 3.3 (source-only correction)
 
 Fix addon-style feature discoverability: expose separate Status Effects, Enchantments, Villager Professions and Villager Trading categories instead of placing everything in the generic Info category. Register all status effects (including those without potions), use built-in job-site registries, and show an explicit notice when a server has not shared its trade registry. Add per-section registration counts and isolate malformed entries so one error cannot silently halt an entire discovery loop. Retain Dev 3.2 and older cumulative changes. No public Java ABI change; four new synthetic category IDs are observable. See `CHANGELOG-1.1.md` for implementation, limitations, API impact and validation requirements. The Fabric user test of Dev 3.2 showed features were not usefully discoverable; Dev 3.3 is not yet built or tested.

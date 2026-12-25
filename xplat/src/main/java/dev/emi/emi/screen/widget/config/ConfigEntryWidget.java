@@ -56,7 +56,7 @@ public abstract class ConfigEntryWidget extends Entry {
 		context.drawTextWithShadow(this.name, x + 6, y + 10 - parentList.client.font.lineHeight / 2, 0xFFFFFF);
 		for (GuiEventListener element : children()) {
 			if (element instanceof Renderable drawable) {
-				drawable.extractRenderState(context.raw(), mouseX, mouseY, delta);
+				drawable.extractRenderState(context.raw());
 			}
 		}
 	}

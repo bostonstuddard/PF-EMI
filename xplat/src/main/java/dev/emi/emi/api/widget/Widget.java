@@ -9,6 +9,11 @@ public abstract class Widget implements Renderable {
 
 	public abstract Bounds getBounds();
 	
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor draw) {
+		extractRenderState(draw, draw.mouseX(), draw.mouseY(), draw.partialTicks());
+	}
+
 	public abstract void extractRenderState(GuiGraphicsExtractor draw, int mouseX, int mouseY, float delta);
 
 	public List<ClientTooltipComponent> getTooltip(int mouseX, int mouseY) {

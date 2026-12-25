@@ -9,8 +9,13 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(AbstractContainerScreen.class)
 public interface HandledScreenAccessor {
 	
-	@Accessor("hoveredSlot")
-	Slot getFocusedSlot();
+	@Invoker("getHoveredSlot")
+	net.minecraft.client.gui.components.inventory.SlotWidget emi$getHoveredSlot();
+
+	default Slot getFocusedSlot() {
+		var widget = emi$getHoveredSlot();
+		return widget == null ? null : widget.slot();
+	}
 
 	@Accessor("leftPos")
 	int getX();
@@ -26,7 +31,4 @@ public interface HandledScreenAccessor {
 
 	@Accessor("imageHeight")
 	int getBackgroundHeight();
-
-	@Invoker("getHoveredSlot")
-	Slot invokeGetSlotAt(double x, double y);
 }

@@ -5,3 +5,7 @@ accessible method net/minecraft/client/gui/screens/Screen addRenderableWidget (L
 
 accessible field net/minecraft/client/gui/components/AbstractWidget x I
 accessible field net/minecraft/client/gui/components/AbstractWidget y I
+
+# Independent vanilla fallback recipe tags
+accessible method net/minecraft/core/HolderSet$Named <init> (Lnet/minecraft/core/HolderOwner;Lnet/minecraft/tags/TagKey;)V
+accessible method net/minecraft/core/HolderSet$Named bind (Ljava/util/List;)V

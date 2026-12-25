@@ -71,7 +71,6 @@ import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
@@ -217,6 +216,9 @@ public class JemiPlugin implements IModPlugin, EmiPlugin {
 			try {
 				IRecipeType<?> type = c.getRecipeType();
 				Identifier id = type.getUid();
+				if (isInternalTagCategory(id, c.getClass())) {
+					continue;
+				}
 				List<EmiStack> catalysts = runtime.getRecipeManager().createCraftingStationLookup(type).includeHidden().get().map(JemiUtil::getStack).toList();
 				if (categoryMap.containsKey(type)) {
 					EmiRecipeCategory category = categoryMap.get(type);
@@ -265,6 +267,13 @@ public class JemiPlugin implements IModPlugin, EmiPlugin {
 		}
 	}
 
+	private static boolean isInternalTagCategory(Identifier id, Class<?> categoryClass) {
+		// JEI uses the registry namespace, which can belong to a mod. Check
+		// the category class too so other providers can keep their own tabs.
+		return id.getPath().startsWith("tag_recipes/")
+			&& categoryClass.getName().equals("mezz.jei.library.plugins.jei.tags.TagInfoRecipeCategory");
+	}
+
 	private void addInfoRecipes(EmiRegistry registry, IRecipeCategory<IJeiIngredientInfoRecipe> category) {
 		List<IJeiIngredientInfoRecipe> recipes = runtime.getRecipeManager().createRecipeLookup(RecipeTypes.INFORMATION).includeHidden().get().toList();
 		Map<List<EmiStack>, List<IJeiIngredientInfoRecipe>> grouped = Maps.newHashMap();
@@ -276,11 +285,7 @@ public class JemiPlugin implements IModPlugin, EmiPlugin {
 			MutableComponent text = EmiPort.literal("");
 			for (IJeiIngredientInfoRecipe recipe : group.getValue()) {
 				for (FormattedText sv : recipe.getDescription()) {
-					MutableComponent current = EmiPort.literal("");
-					sv.visit((style, string) -> {
-						current.append(EmiPort.literal(string, style));
-						return Optional.empty();
-					}, Style.EMPTY);
+					MutableComponent current = EmiPort.copyText(sv);
 					if (!current.getString().isBlank()) {
 						if (!text.getString().isEmpty()) {
 							text.append(" ");
@@ -484,9 +489,8 @@ public class JemiPlugin implements IModPlugin, EmiPlugin {
 			List<IIngredientType<?>> types = Lists.newArrayList(im.getRegisteredIngredientTypes());
 			for (Item item : EmiPort.getItemRegistry()) {
 				if (hasSubtype.test(VanillaTypes.ITEM_STACK, item.getDefaultInstance())) {
-					registry.setDefaultComparison(item, Comparison.compareData(stack -> {
-						return subtypeManager.getSubtypeData(stack.getItemStack(), UidContext.Recipe);
-					}));
+					registry.setDefaultComparison(item, Comparison.compareJeiItemSubtype(stack ->
+						subtypeManager.getSubtypeData(stack.getItemStack(), UidContext.Recipe)));
 				}
 			}
 			for (Fluid fluid : EmiPort.getFluidRegistry()) {

@@ -77,7 +77,7 @@ dependencies {
 		transitive = false
 	}
 	compileOnly "com.terraformersmc:modmenu:20.0.3"
-	// Optional JEI integration is compiled against Minecraft 26.3.
+	// Optional JEI integration is compiled against Minecraft 26.4.
 
 
 
@@ -185,7 +185,7 @@ if (System.getenv("MODRINTH_TOKEN")) {
 		projectId = 'emi'
 		versionNumber = project.version
 		versionName = project.version
-		versionType = 'release'
+		versionType = 'beta'
 		uploadFile = shadowJar
 		gameVersions = [rootProject.minecraft_version]
 		loaders = ['fabric', 'quilt']
@@ -199,7 +199,7 @@ if (System.getenv("CURSEFORGE_TOKEN")) {
 		apiKey = System.getenv("CURSEFORGE_TOKEN")
 		project {
 			id = '580555'
-			releaseType = 'release'
+			releaseType = 'beta'
 			changelogType = 'markdown'
 			changelog = file('../CHANGELOG.md')
 

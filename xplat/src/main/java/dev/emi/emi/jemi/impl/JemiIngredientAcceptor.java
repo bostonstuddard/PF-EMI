@@ -56,7 +56,7 @@ public class JemiIngredientAcceptor implements IIngredientAcceptor<JemiIngredien
 			if (typed != null && (stack instanceof JemiStack || stack.getKey() instanceof Fluid)) {
 				List<Component> base = Lists.newArrayList();
 				if (renderers != null && renderers.containsKey(typed.getType())) {
-					base.addAll(((IngredientRenderer) renderers.get(typed.getType())).renderer().getTooltip(typed.getIngredient(), TooltipFlag.NORMAL));
+					base.addAll(((IngredientRenderer) renderers.get(typed.getType())).renderer().getTooltip(typed.getIngredient(), net.minecraft.world.item.Item.TooltipContext.of(Minecraft.getInstance().level), Minecraft.getInstance().player, TooltipFlag.NORMAL));
 				}
 				if (base == null || base.isEmpty()) {
 					if (richTooltipCallback == null) {
@@ -68,8 +68,9 @@ public class JemiIngredientAcceptor implements IIngredientAcceptor<JemiIngredien
 				if (richTooltipCallback != null) {
 					JemiRecipeSlot jsr = new JemiRecipeSlot(role, stack);
 					JemiTooltipBuilder builder = new JemiTooltipBuilder();
+					builder.addAll(base);
 					richTooltipCallback.onRichTooltip(jsr, builder);
-					base.addAll(builder.toLegacyToComponents());
+					base = builder.toLegacyToComponents();
 				}
 				for (int i = 0; i < 2 && i < base.size(); i++) {
 					Component t = base.get(i);

@@ -97,7 +97,7 @@ public class EmiTagKey<T> {
         if (registry == EmiPort.getFluidRegistry()) {
             return values.filter(item -> {
                 Fluid fluid = (Fluid) item;
-                return fluid.isSource(fluid.defaultFluidState());
+                return fluid != net.minecraft.world.level.material.Fluids.EMPTY;
             });
         }
         return values;

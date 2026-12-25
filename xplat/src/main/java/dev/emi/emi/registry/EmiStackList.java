@@ -17,7 +17,6 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import com.google.common.collect.Lists;
@@ -139,7 +138,7 @@ public class EmiStackList {
 			String fluidName = null;
 			try {
 				fluidName = fluid.toString();
-				if (fluid.isSource(fluid.defaultFluidState()) || (fluid instanceof FlowingFluid ff && ff.getSource() == Fluids.EMPTY)) {
+				if (fluid != Fluids.EMPTY) {
 					EmiStack fs = EmiStack.of(fluid);
 					fluidGroup.stacks.add(fs);
 				}
@@ -173,7 +172,7 @@ public class EmiStackList {
 				return true;
 			}
 		} else if (key instanceof Fluid f) {
-			if (f.is(FLUID_HIDDEN)) {
+			if (f.builtInRegistryHolder().is(FLUID_HIDDEN)) {
 				return true;
 			}
 		} else {

@@ -22,15 +22,18 @@ import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
 public class RecipeBookScreenMixin {
 
 	@Inject(at = @At("TAIL"),
-			method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V")
-	private void emi$renderTail(GuiGraphicsExtractor raw, int mouseX, int mouseY, float delta, CallbackInfo info) {
+			method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")
+	private void emi$renderTail(GuiGraphicsExtractor raw, CallbackInfo info) {
+		int mouseX = raw.mouseX();
+		int mouseY = raw.mouseY();
+		float delta = raw.partialTicks();
 		if (EmiAgnos.isForge()) {
 			return;
 		}
 		EmiDrawContext context = EmiDrawContext.wrap(raw);
 		context.push();
 		// At TAIL of AbstractRecipeBookScreen.extractRenderState, extractContents,
-		// extractCarriedItem, extractSnapbackItem and extractTooltip have all run,
+		// extractCarriedItem and extractSnapbackItem have all run,
 		// so the dragged stack's nextStratum() lands above slot items and the
 		// vanilla carried item — matching NeoForge's ScreenEvent.Render.Post path.
 		EmiScreenManager.drawForeground(context, mouseX, mouseY, delta);

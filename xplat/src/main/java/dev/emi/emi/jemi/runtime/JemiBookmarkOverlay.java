@@ -12,10 +12,16 @@ import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.runtime.IBookmarkOverlay;
 
-public class JemiBookmarkOverlay implements IBookmarkOverlay {
+public class JemiBookmarkOverlay extends JemiOverlay implements IBookmarkOverlay {
+	public JemiBookmarkOverlay() {
+		super(SidebarType.FAVORITES);
+	}
 
 	@Override
 	public Optional<ITypedIngredient<?>> getIngredientUnderMouse() {
+		if (!isListDisplayed()) {
+			return Optional.empty();
+		}
 		EmiStackInteraction stack = EmiScreenManager.getHoveredStack(EmiScreenManager.lastMouseX, EmiScreenManager.lastMouseY, false);
 		if (stack instanceof EmiScreenManager.SidebarEmiStackInteraction sesi && sesi.getType() == SidebarType.FAVORITES && sesi.getStack().getEmiStacks().size() == 1) {
 			return JemiUtil.getTyped(stack.getStack().getEmiStacks().get(0));

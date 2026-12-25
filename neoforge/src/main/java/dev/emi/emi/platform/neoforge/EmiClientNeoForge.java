@@ -78,14 +78,13 @@ public class EmiClientNeoForge {
 		}
 		EmiDrawContext context = EmiDrawContext.wrap(event.getGuiGraphics());
 		EmiScreenBase base = EmiScreenBase.of(screen);
-		if (base != null) {
-			Minecraft client = Minecraft.getInstance();
+		if (!base.isEmpty()) {
 			context.push();
 			// ScreenEvent.Render.Foreground is dispatched after extractContents() restores
 			// the GUI pose, so EMI renders in full-screen coordinates here.
 			// Do not subtract screen.getLeftPos()/getTopPos(): doing so shifts
 			// the entire sidebar over the inventory on NeoForge 26.2.
-			EmiScreenManager.render(context, event.getMouseX(), event.getMouseY(), client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+			EmiScreenManager.render(context, event.getGuiGraphics().mouseX(), event.getGuiGraphics().mouseY(), event.getGuiGraphics().partialTicks());
 			context.pop();
 		}
 	}
@@ -97,10 +96,9 @@ public class EmiClientNeoForge {
 			return;
 		}
 		EmiScreenBase base = EmiScreenBase.of(screen);
-		if (base != null) {
-			Minecraft client = Minecraft.getInstance();
+		if (!base.isEmpty()) {
 			context.push();
-			EmiScreenManager.drawForeground(context, event.getMouseX(), event.getMouseY(), client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+			EmiScreenManager.drawForeground(context, event.getGuiGraphics().mouseX(), event.getGuiGraphics().mouseY(), event.getGuiGraphics().partialTicks());
 			context.pop();
 		}
 		context.flushDeferredTooltips();

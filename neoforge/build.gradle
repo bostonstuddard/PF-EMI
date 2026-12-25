@@ -209,7 +209,7 @@ if (System.getenv("MODRINTH_TOKEN")) {
 		projectId = 'emi'
 		versionNumber = project.version
 		versionName = project.version
-		versionType = 'release'
+		versionType = 'beta'
 		uploadFile = shadowJar
 		gameVersions = [rootProject.minecraft_version]
 		loaders = ['neoforge']
@@ -223,7 +223,7 @@ if (System.getenv("CURSEFORGE_TOKEN")) {
 		apiKey = System.getenv("CURSEFORGE_TOKEN")
 		project {
 			id = '580555'
-			releaseType = 'release'
+			releaseType = 'beta'
 			changelogType = 'markdown'
 			changelog = file('../CHANGELOG.md')
 

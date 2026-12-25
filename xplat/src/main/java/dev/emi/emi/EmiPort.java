@@ -58,6 +58,15 @@ import java.util.stream.Stream;
 public final class EmiPort {
 	private static final net.minecraft.util.RandomSource RANDOM = net.minecraft.util.RandomSource.create();
 
+	public static MutableComponent copyText(net.minecraft.network.chat.FormattedText text) {
+		MutableComponent result = Component.empty();
+		text.visitWithoutResult((style, part) -> {
+			result.append(literal(part, style));
+			return java.util.Optional.empty();
+		}, Style.EMPTY);
+		return result;
+	}
+
 	public static MutableComponent literal(String s) {
 		return Component.literal(s);
 	}
