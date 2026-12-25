@@ -50,7 +50,8 @@ public class EmiStackProviders {
 			}
 		}
 		if (notClick && screen instanceof HandledScreenAccessor handled) {
-			Slot s = handled.getFocusedSlot();
+			var hovered = handled.emi$getHoveredSlot();
+			Slot s = hovered == null ? null : hovered.slot();
 			if (s != null) {
 				ItemStack stack = s.getItem();
 				if (!stack.isEmpty()) {

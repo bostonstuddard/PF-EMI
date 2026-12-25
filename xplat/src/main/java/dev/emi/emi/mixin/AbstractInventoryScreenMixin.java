@@ -13,12 +13,12 @@ import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPosition
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffectUtil;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 import com.google.common.collect.Ordering;
 
@@ -34,10 +34,10 @@ public abstract class AbstractInventoryScreenMixin {
 	@Unique
 	private static boolean hasInventoryTabs = EmiAgnos.isModLoaded("inventorytabs");
 
-	@Shadow
+	@Shadow @Final
 	private AbstractContainerScreen<?> screen;
 
-	@Shadow
+	@Shadow @Final
 	private Minecraft minecraft;
 
 	@Shadow
@@ -53,15 +53,6 @@ public abstract class AbstractInventoryScreenMixin {
 	@Shadow
 	private void extractText(final GuiGraphicsExtractor graphics, final Component effectText, final Component duration, final Font font, final int x0, final int y0, final int textureWidth, final int yStep) {
 		throw new UnsupportedOperationException();
-	}
-
-	@ModifyVariable(at = @At(value = "INVOKE", target = "java/util/Collection.size()I", ordinal = 0),
-			method = "extractRenderState", name = "activeEffects")
-	private Collection<MobEffectInstance> drawStatusEffects(Collection<MobEffectInstance> original) {
-		if (EmiConfig.effectLocation == EffectLocation.HIDDEN) {
-			return List.of();
-		}
-		return original;
 	}
 
 	private void emi$drawCenteredEffects(GuiGraphicsExtractor raw, int mouseX, int mouseY) {
@@ -117,10 +108,15 @@ public abstract class AbstractInventoryScreenMixin {
 	}
 
 	@ModifyArgs(
-			method = "extractRenderState",
+			method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/inventory/EffectsInInventory;extractEffects(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Ljava/util/Collection;III)V")
 	)
 	private void adaptEmiEffectLayout(Args args) {
+		// Suppress the same effect list at the render call, independent of local variable names.
+		if (EmiConfig.effectLocation == EffectLocation.HIDDEN) {
+			args.set(1, List.of());
+			return;
+		}
 		int originalXo = args.get(2);
 		if (EmiConfig.effectLocation == EffectLocation.TOP) {
 			GuiGraphicsExtractor graphics = args.get(0);
