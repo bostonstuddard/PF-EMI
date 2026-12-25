@@ -13,7 +13,7 @@ logoFile="icon.png"
 [[dependencies.emi]]
 modId="forge"
 mandatory=true
-versionRange="[68.0.2,69)"
+versionRange="[68.0.0,69)"
 ordering="NONE"
 side="BOTH"
 
