@@ -238,7 +238,7 @@ public final class EmiRecipeSync {
         }
         if (!batch.isEmpty() || result.isEmpty()) result.add(List.copyOf(batch));
         EmiLog.info("Forge recipe sync: " + (recipes.size() - omitted) + "/" + recipes.size()
-                + " recipes encoded; " + recovered + " required 26.4 data-pack codec fallback"
+                + " recipes encoded; " + recovered + " required 26.4.1 data-pack codec fallback"
                 + (omitted > 0 ? "; " + omitted + " still unsupported" : "; no omissions"));
         if (omitted > 0) {
             EmiLog.warn("Forge recipe sync omitted " + omitted + " of " + recipes.size()

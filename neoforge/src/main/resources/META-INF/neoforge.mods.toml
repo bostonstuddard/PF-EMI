@@ -22,13 +22,13 @@ logoFile = "icon.png"
 [[dependencies.emi]]
 modId="neoforge"
 type="REQUIRED"
-versionRange="[26.4.0.25-beta,)" # Minecraft 26.4 baseline
+versionRange="[26.4.1.3-beta,)" # Minecraft 26.4.1 baseline
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.emi]]
 modId="minecraft"
 type="REQUIRED"
-versionRange="[26.4]"
+versionRange="[26.4.1]"
 ordering="NONE"
 side="BOTH"

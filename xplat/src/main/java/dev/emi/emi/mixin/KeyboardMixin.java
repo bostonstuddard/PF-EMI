@@ -33,7 +33,7 @@ public class KeyboardMixin {
                 if (screen.keyPressed(event)) ci.cancel();
             }
         } catch (Exception e) {
-            EmiLog.error("Error handling 26.4 recipe-screen key event", e);
+            EmiLog.error("Error handling 26.4.1 recipe-screen key event", e);
         }
     }
 

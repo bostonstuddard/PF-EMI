@@ -9,7 +9,7 @@ base.archivesName = 'PF-EMI'
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 minecraft {
-    // Minecraft 26.4 uses Mojang-named symbols directly.
+    // Minecraft 26.4.1 uses Mojang-named symbols directly.
     mappings channel: 'official', version: minecraft_version
     accessTransformer = true
     runs {
@@ -35,7 +35,7 @@ repositories {
 }
 
 // Keep ForgeGradle's conventional src/main/java source root intact.  The
-// original working 26.4 build only adds xplat to it.  Replacing the source
+// original working 26.4.1 build only adds xplat to it.  Replacing the source
 // roots using setSrcDirs() caused the Forge platform classes to disappear
 // from the output even though the shared sources still compiled.
 sourceSets.main.java {
@@ -103,10 +103,10 @@ dependencies {
     // Fabric-only @Environment/EnvType *annotations*. This dependency is
     // compile-only, and MUST NOT be shipped with the Forge mod.
     compileOnly('net.fabricmc:fabric-loader:0.20.1') { transitive = false }
-    // Minecraft 26.4 ships unobfuscated: there are no obfuscation maps
+    // Minecraft 26.4.1 ships unobfuscated: there are no obfuscation maps
     // for the Sponge Mixin annotation processor to resolve. Forge loads
     // the named mixin targets directly from emi-forge26.mixins.json.
-    // JEMI API is compiled against the same official-name JEI API used by xplat on 26.4.
+    // JEMI API is compiled against the same official-name JEI API used by xplat on 26.4.1.
     compileOnly("mezz.jei:jei-26.4-fabric:${jei_version}") { transitive = false }
 }
 

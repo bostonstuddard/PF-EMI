@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[67,)"
+loaderVersion="[68,)"
 license="MIT"
 
 [[mods]]
@@ -7,19 +7,19 @@ modId="emi"
 version="${version}"
 displayName="PF-EMI"
 authors="Emi; PF-EMI contributors"
-description='''EMI recipe viewer, PF-EMI 26.4 Forge port'''
+description='''EMI recipe viewer, PF-EMI 26.4.1 Forge port'''
 logoFile="icon.png"
 
 [[dependencies.emi]]
 modId="forge"
 mandatory=true
-versionRange="[67.0.7,68)"
+versionRange="[68.0.2,69)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.emi]]
 modId="minecraft"
 mandatory=true
-versionRange="[26.4]"
+versionRange="[26.4.1]"
 ordering="NONE"
 side="BOTH"

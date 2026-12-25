@@ -77,7 +77,7 @@ dependencies {
 		transitive = false
 	}
 	compileOnly "com.terraformersmc:modmenu:20.0.3"
-	// Optional JEI integration is compiled against Minecraft 26.4.
+	// Optional JEI integration is compiled against Minecraft 26.4.1.
 
 
 
