@@ -6,12 +6,26 @@ import java.util.function.Function;
 import org.jetbrains.annotations.ApiStatus;
 
 import dev.emi.emi.runtime.EmiLog;
+import dev.emi.emi.registry.EmiComparisonDefaults;
 
 public class Comparison {
 	private static final Comparison COMPARE_COMPONENTS = Comparison.compareData(stack -> stack.getComponentChanges());
 	public static final Comparison DEFAULT_COMPARISON = Comparison.of((a, b) -> true);
 	private Predicate predicate;
 	private HashFunction hash;
+	private boolean jeiItemSubtype;
+
+	@ApiStatus.Internal
+	public static Comparison compareJeiItemSubtype(Function<EmiStack, Object> function) {
+		Comparison comparison = compareData(function);
+		comparison.jeiItemSubtype = true;
+		return comparison;
+	}
+
+	@ApiStatus.Internal
+	public static boolean usesJeiItemSubtype(EmiStack stack) {
+		return stack.comparison == DEFAULT_COMPARISON && EmiComparisonDefaults.get(stack.getKey()).jeiItemSubtype;
+	}
 
 	private Comparison(Predicate comparator, HashFunction hash) {
 		this.predicate = comparator;

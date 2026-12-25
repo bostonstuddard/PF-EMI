@@ -144,6 +144,7 @@ public final class EmiVanillaRecipeRecovery {
     }
 
     private static EmiRecipe smithing(SmithingRecipe recipe) {
+        if (ModestMagicRecipes.isTablet(recipe)) return ModestMagicRecipes.tablet(recipe);
         if (recipe instanceof SmithingTrimRecipe trim) {
             return new EmiSmithingTrimRecipe(
                     trim.templateIngredient().map(EmiIngredient::of).orElse(EmiStack.EMPTY),

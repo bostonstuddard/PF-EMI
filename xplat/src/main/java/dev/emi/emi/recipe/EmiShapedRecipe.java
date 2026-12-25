@@ -30,9 +30,23 @@ import dev.emi.emi.runtime.EmiLog;
 
 public class EmiShapedRecipe extends EmiCraftingRecipe {
 
+	private final ShapedRecipe source;
+
 	public EmiShapedRecipe(ShapedRecipe recipe) {
 		super(padIngredients(recipe), EmiStack.of(EmiPort.getOutput(recipe)), EmiPort.getId(recipe), false);
+		this.source = recipe;
 		setRemainders(input, recipe);
+	}
+
+	Ingredient sourceIngredient(int slot) {
+		if (source.getClass() != ShapedRecipe.class || slot % 3 >= source.getWidth() || slot / 3 >= source.getHeight()) {
+			return null;
+		}
+		return source.getIngredients().get(slot / 3 * source.getWidth() + slot % 3).orElse(null);
+	}
+
+	public boolean acceptsSubtype(int slot, EmiStack expected, EmiStack candidate) {
+		return EmiSubtypeInputs.accepts(this, slot, expected, candidate);
 	}
 
 	public static void setRemainders(List<EmiIngredient> input, CraftingRecipe recipe) {

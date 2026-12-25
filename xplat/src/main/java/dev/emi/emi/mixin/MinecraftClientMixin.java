@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import dev.emi.emi.EmiPort;
 import dev.emi.emi.platform.EmiClient;
 import dev.emi.emi.runtime.EmiClientRecipeFallback;
+import dev.emi.emi.recipe.ModestMealsRecipes;
 import dev.emi.emi.runtime.EmiLog;
 import dev.emi.emi.runtime.EmiReloadManager;
 
@@ -43,6 +44,7 @@ public class MinecraftClientMixin {
 	@Inject(at = @At("TAIL"), method = "tick")
 	private void pfemi$clientRecipeFallbackTick(CallbackInfo info) {
 		EmiClientRecipeFallback.tick();
+		ModestMealsRecipes.tick(level != null);
 	}
 
 	@Inject(at = @At("HEAD"), method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V")

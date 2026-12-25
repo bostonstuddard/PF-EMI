@@ -217,6 +217,9 @@ public class JemiPlugin implements IModPlugin, EmiPlugin {
 			try {
 				IRecipeType<?> type = c.getRecipeType();
 				Identifier id = type.getUid();
+				if (isInternalTagCategory(id, c.getClass())) {
+					continue;
+				}
 				List<EmiStack> catalysts = runtime.getRecipeManager().createCraftingStationLookup(type).includeHidden().get().map(JemiUtil::getStack).toList();
 				if (categoryMap.containsKey(type)) {
 					EmiRecipeCategory category = categoryMap.get(type);
@@ -263,6 +266,13 @@ public class JemiPlugin implements IModPlugin, EmiPlugin {
 				EmiLog.error("Exception thrown adding adding JEI recipes", t);
 			}
 		}
+	}
+
+	private static boolean isInternalTagCategory(Identifier id, Class<?> categoryClass) {
+		// JEI uses the registry namespace, which can belong to a mod. Check
+		// the category class too so other providers can keep their own tabs.
+		return id.getPath().startsWith("tag_recipes/")
+			&& categoryClass.getName().equals("mezz.jei.library.plugins.jei.tags.TagInfoRecipeCategory");
 	}
 
 	private void addInfoRecipes(EmiRegistry registry, IRecipeCategory<IJeiIngredientInfoRecipe> category) {
@@ -484,9 +494,8 @@ public class JemiPlugin implements IModPlugin, EmiPlugin {
 			List<IIngredientType<?>> types = Lists.newArrayList(im.getRegisteredIngredientTypes());
 			for (Item item : EmiPort.getItemRegistry()) {
 				if (hasSubtype.test(VanillaTypes.ITEM_STACK, item.getDefaultInstance())) {
-					registry.setDefaultComparison(item, Comparison.compareData(stack -> {
-						return subtypeManager.getSubtypeData(stack.getItemStack(), UidContext.Recipe);
-					}));
+					registry.setDefaultComparison(item, Comparison.compareJeiItemSubtype(stack ->
+						subtypeManager.getSubtypeData(stack.getItemStack(), UidContext.Recipe)));
 				}
 			}
 			for (Fluid fluid : EmiPort.getFluidRegistry()) {

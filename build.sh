@@ -1,43 +1,34 @@
-#!/usr/bin/env bash
-set -euo pipefail
-cd "$(dirname "$0")"
+package dev.emi.emi.mixin;
 
-# Single Linux entry point: ./build.sh [--forge-only]
-case "${1:-}" in
-  '') FORGE_ONLY=false ;;
-  --forge-only) FORGE_ONLY=true ;;
-  *) echo '[PF-EMI] Usage: ./build.sh [--forge-only]' >&2; exit 2 ;;
-esac
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.At.Shift;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-command -v java >/dev/null || { echo '[PF-EMI] ERROR: Java 25 required.' >&2; exit 2; }
-JAVA_MAJOR="$(java -XshowSettings:properties -version 2>&1 | sed -n 's/.*java.specification.version = //p' | head -n1)"
-[[ "$JAVA_MAJOR" == 25 ]] || { echo "[PF-EMI] ERROR: Java 25 required; found $JAVA_MAJOR." >&2; exit 2; }
-[[ -f gradlew && -f forge/gradlew ]] || { echo '[PF-EMI] ERROR: Missing Gradle wrapper.' >&2; exit 2; }
-mkdir -p release
-shopt -s nullglob
+import dev.emi.emi.runtime.EmiLog;
+import dev.emi.emi.runtime.EmiReloadManager;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 
-build_forge() {
-  rm -f 'release/1.1+26.3+forge.jar' 'release/1.0+26.3+forge.jar'
-  echo '[PF-EMI] Building Forge with standalone ForgeGradle...'
-  (cd forge && ./gradlew --no-configuration-cache --console=plain clean build)
-  local matches=(forge/build/libs/*+forge.jar)
-  [[ ${#matches[@]} -eq 1 ]] || { echo '[PF-EMI] ERROR: Forge release JAR missing or ambiguous.' >&2; return 1; }
-  [[ $(wc -c < "${matches[0]}") -ge 100000 ]] || { echo '[PF-EMI] ERROR: Forge JAR is too small.' >&2; return 1; }
-  cp "${matches[0]}" 'release/1.1+26.3+forge.jar'
-  echo '[PF-EMI] Forge output: release/1.1+26.3+forge.jar'
+/**
+ * Fabric 26.3 receives authoritative RecipeHolders from the Fabric recipe
+ * synchronization callback. Vanilla's update-recipes packet contains recipe
+ * display metadata, not a full recipe registry; do not treat it as a second
+ * recipe-data update or EMI can rebuild twice while joining a world.
+ */
+@Mixin(ClientPacketListener.class)
+public class ClientPlayNetworkHandlerMixin {
+	@Unique
+	private int infoMask = 0;
+
+	@Inject(at = @At("RETURN"), method = "handleUpdateTags")
+	private void refreshTagBasedData(CallbackInfo info) {
+		EmiReloadManager.reloadTags();
+	}
+
+	@Inject(at = @At("RETURN"), method = "handleLogin")
+	private void onGameJoin(CallbackInfo info) {
+		EmiLog.info("Joining server, EMI waiting for data from server...");
+	}
 }
-
-if [[ "$FORGE_ONLY" != true ]]; then
-  rm -f 'release/1.1+26.3+fabric.jar' 'release/1.1+26.3+neoforge.jar' \
-        'release/1.0+26.3+fabric.jar' 'release/1.0+26.3+neoforge.jar'
-  echo '[PF-EMI] Building Fabric and NeoForge 26.3...'
-  ./gradlew --console=plain -PmcTarget=26.3 clean printPortTarget :fabric:build :neoforge:build :fabric:shadowJar :neoforge:shadowJar
-  fab=(fabric/build/libs/*+fabric.jar)
-  neo=(neoforge/build/libs/*+neoforge.jar)
-  [[ ${#fab[@]} -eq 1 && ${#neo[@]} -eq 1 ]] || { echo '[PF-EMI] ERROR: Loader release JARs missing or ambiguous.' >&2; exit 1; }
-  [[ $(wc -c < "${fab[0]}") -ge 100000 && $(wc -c < "${neo[0]}") -ge 100000 ]] || { echo '[PF-EMI] ERROR: Loader JAR is too small.' >&2; exit 1; }
-  cp "${fab[0]}" 'release/1.1+26.3+fabric.jar'
-  cp "${neo[0]}" 'release/1.1+26.3+neoforge.jar'
-fi
-build_forge
-echo '[PF-EMI] Finished. Install only the matching loader JAR from release/.'

@@ -110,16 +110,21 @@ public class JemiSlotWidget extends SlotWidget {
 				stack = js;
 			}
 		}
-		list.addAll(stack.getTooltip());
+		List<ClientTooltipComponent> base = stack.getTooltip();
 		if (slot.richTooltipCallback != null) {
 			try {
 				JemiTooltipBuilder tooltipBuilder = new JemiTooltipBuilder();
+				tooltipBuilder.addSlotTitle(stack.getEmiStacks().getFirst().getName(),
+						base.isEmpty() ? null : base.getFirst());
 				slot.richTooltipCallback.onRichTooltip(slot, tooltipBuilder);
-				list.addAll(tooltipBuilder.tooltip);
+				list.addAll(tooltipBuilder.toClientComponents());
+				if (base.size() > 1) list.addAll(base.subList(1, base.size()));
+				return;
 			} catch (Exception e) {
 				EmiLog.error("Error initializing JEI TooltipBuilder", e);
 			}
 		}
+		list.addAll(base);
 	}
 
 	@Override

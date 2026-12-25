@@ -134,6 +134,7 @@ import dev.emi.emi.recipe.EmiGrindstoneRecipe;
 import dev.emi.emi.recipe.EmiShapedRecipe;
 import dev.emi.emi.recipe.EmiShapelessRecipe;
 import dev.emi.emi.recipe.EmiSmithingRecipe;
+import dev.emi.emi.recipe.ModestMagicRecipes;
 import dev.emi.emi.recipe.EmiStonecuttingRecipe;
 import dev.emi.emi.recipe.EmiTagRecipe;
 import dev.emi.emi.recipe.special.EmiAnvilEnchantRecipe;
@@ -446,7 +447,9 @@ public class VanillaPlugin implements EmiPlugin {
 			addRecipeSafe(registry, () -> new EmiCookingRecipe(recipe, CAMPFIRE_COOKING, 1, true), recipe);
 		}
 		for (SmithingRecipe recipe : getRecipes(registry, RecipeType.SMITHING)) {
-			if (recipe instanceof SmithingTransformRecipe str) {
+			if (ModestMagicRecipes.isTablet(recipe)) {
+				addRecipeSafe(registry, () -> ModestMagicRecipes.tablet(recipe), recipe);
+			} else if (recipe instanceof SmithingTransformRecipe str) {
 				addRecipeSafe(registry, () -> new EmiSmithingRecipe(
 					str.templateIngredient().map(EmiIngredient::of).orElse(EmiStack.EMPTY),
 					EmiIngredient.of(str.baseIngredient()),

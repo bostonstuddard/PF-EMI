@@ -241,7 +241,7 @@ public class JemiRecipe<T> implements EmiRecipe {
 		public List<ClientTooltipComponent> getTooltip(int mouseX, int mouseY) {
 			JemiTooltipBuilder builder = new JemiTooltipBuilder();
 			category.getTooltip(builder, recipe, recipeLayoutDrawable.getRecipeSlotsView(), mouseX, mouseY);
-			return builder.tooltip;
+			return builder.toClientComponents();
 		}
 
 		@Override
