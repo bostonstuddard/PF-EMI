@@ -10,13 +10,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.recipe.RecipeEntry;
 
-/**
- * PF-EMI's 1.21.2 recipe-object synchronization packet.
- *
- * <p>Minecraft 1.21.2 changed the client recipe manager to display-oriented data.
- * EMI's recipe index needs the actual recipe instances, so a PF-EMI server sends
- * the authoritative entries after login.</p>
- */
 public final class RecipeSyncS2CPacket implements EmiPacket {
 	private final List<RecipeEntry<?>> recipes;
 
@@ -26,6 +19,9 @@ public final class RecipeSyncS2CPacket implements EmiPacket {
 
 	public RecipeSyncS2CPacket(RegistryByteBuf buf) {
 		int size = buf.readVarInt();
+		if (size < 0 || size > buf.readableBytes()) {
+			throw new IllegalArgumentException("Invalid recipe count: " + size);
+		}
 		List<RecipeEntry<?>> recipes = new ArrayList<>(size);
 		for (int i = 0; i < size; i++) {
 			recipes.add(RecipeEntry.PACKET_CODEC.decode(buf));

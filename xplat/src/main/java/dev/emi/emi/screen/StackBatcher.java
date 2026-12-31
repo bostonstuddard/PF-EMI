@@ -1,24 +1,10 @@
 package dev.emi.emi.screen;
 
-import java.util.List;
-import java.util.Set;
-
-import com.google.common.collect.Lists;
-import com.google.common.collect.Sets;
-
 import dev.emi.emi.api.stack.EmiIngredient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.VertexConsumerProvider;
 
-/**
- * Compatibility shell for EMI's legacy item batcher.
- *
- * <p>Minecraft 1.21.5 replaced the item-model/render pipeline with ItemModelManager
- * and ItemRenderState. PF-EMI already disabled the legacy batcher on 1.21.2 because
- * it did not preserve vanilla GUI render state correctly. Keep batching disabled and
- * route every ingredient through DrawContext, which is the authoritative vanilla path
- * on 1.21.5 as well.</p>
- */
+// The GUI renderer submits each ingredient directly on this version.
 public class StackBatcher {
 	public interface Batchable {
 		boolean isSideLit();
@@ -51,7 +37,7 @@ public class StackBatcher {
 	}
 
 	public void render(EmiIngredient stack, DrawContext draw, int x, int y, float delta) {
-		render(stack, draw, x, y, delta, -1 ^ EmiIngredient.RENDER_AMOUNT);
+		render(stack, draw, x, y, delta, ~EmiIngredient.RENDER_AMOUNT);
 	}
 
 	public void render(EmiIngredient stack, DrawContext draw, int x, int y, float delta, int flags) {
@@ -61,30 +47,18 @@ public class StackBatcher {
 	public void draw() {
 	}
 
+	// No per-panel buffers to allocate or reclaim.
 	public static class ClaimedCollection {
-		private final Set<StackBatcher> claimed = Sets.newHashSet();
-		private final List<StackBatcher> unclaimed = Lists.newArrayList();
+		private final StackBatcher renderer = new StackBatcher();
 
 		public StackBatcher claim() {
-			synchronized (this) {
-				StackBatcher batcher = unclaimed.isEmpty() ? new StackBatcher() : unclaimed.remove(unclaimed.size() - 1);
-				claimed.add(batcher);
-				return batcher;
-			}
+			return renderer;
 		}
 
 		public void unclaim(StackBatcher batcher) {
-			synchronized (this) {
-				claimed.remove(batcher);
-				unclaimed.add(batcher);
-			}
 		}
 
 		public void unclaimAll() {
-			synchronized (this) {
-				unclaimed.addAll(claimed);
-				claimed.clear();
-			}
 		}
 	}
 }
