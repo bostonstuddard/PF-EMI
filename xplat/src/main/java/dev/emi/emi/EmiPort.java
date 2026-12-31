@@ -22,7 +22,6 @@ import dev.emi.emi.platform.EmiAgnos;
 import dev.emi.emi.registry.EmiRecipes;
 import net.minecraft.block.Block;
 import net.minecraft.block.TallFlowerBlock;
-import net.minecraft.block.entity.BannerPattern;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.VertexBuffer;
 import net.minecraft.client.gl.ShaderProgramKeys;
@@ -174,12 +173,18 @@ public final class EmiPort {
 	}
 
 	public static ItemStack getOutput(Recipe<?> recipe) {
-		MinecraftClient client = MinecraftClient.getInstance();
-		if (client.world == null || recipe.getDisplays().isEmpty()) {
+		var world = MinecraftClient.getInstance().world;
+		if (world == null) {
 			return ItemStack.EMPTY;
 		}
-		return recipe.getDisplays().get(0).result().getFirst(
-			SlotDisplayContexts.createParameters(client.world));
+		var context = SlotDisplayContexts.createParameters(world);
+		for (var display : recipe.getDisplays()) {
+			ItemStack result = display.result().getFirst(context);
+			if (!result.isEmpty()) {
+				return result.copy();
+			}
+		}
+		return ItemStack.EMPTY;
 	}
 
 	public static void focus(TextFieldWidget widget, boolean focused) {
