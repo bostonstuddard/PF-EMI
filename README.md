@@ -6,9 +6,10 @@ PF-EMI maintains [EMI](https://github.com/emilyploszaj/emi) for newer Minecraft 
 
 - [Emi and the EMI contributors](https://github.com/emilyploszaj/emi) created the original mod. See the [MIT license](LICENSE).
 - [ConcerroX's 1.21.11 port](https://github.com/emilyploszaj/emi/pull/1169) provided the starting point for PF-EMI's first 1.21.11 release.
-- [link-fgfgui's EMI fork](https://github.com/link-fgfgui/emi/tree/26.1) provided the basis for the 26.x ports, including the original [AE2 Inscriber fix](https://github.com/link-fgfgui/emi/commit/7154585b3499ed141d5d36c3d93753d4c00e1012). Its [JEI integration](https://github.com/link-fgfgui/emi/commit/ed1259d7bde9e9532ca003d7f5c2bfef955bbc6e) also draws on Dabolus's MEMI.
+- [link-fgfgui's EMI fork](https://github.com/link-fgfgui/emi/tree/26.1) provided the basis for the 26.x ports.
 
 ## About EMI
+
 EMI is a featureful and accessible item and recipe viewer for Minecraft.
 
 ![EMI Interface](https://user-images.githubusercontent.com/14813658/224562247-1588064e-39ef-475a-9108-d7a357af6939.png)
