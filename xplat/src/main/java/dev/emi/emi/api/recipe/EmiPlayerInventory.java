@@ -27,7 +27,6 @@ import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.Slot;
 
@@ -59,9 +58,8 @@ public class EmiPlayerInventory {
 			}
 		}
 
-		PlayerInventory pInv = entity.getInventory();
-		for (int i = 0; i < pInv.getMainStacks().size(); i++) {
-			addStack(pInv.getMainStacks().get(i));
+		for (ItemStack stack : entity.getInventory().getMainStacks()) {
+			addStack(stack);
 		}
 	}
 

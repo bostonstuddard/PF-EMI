@@ -1,8 +1,5 @@
 package dev.emi.emi.platform.fabric;
 
-import java.util.function.BiConsumer;
-import java.util.function.Function;
-
 import dev.emi.emi.network.CommandS2CPacket;
 import dev.emi.emi.network.CreateItemC2SPacket;
 import dev.emi.emi.network.EmiChessPacket;
@@ -13,19 +10,15 @@ import dev.emi.emi.network.PingS2CPacket;
 import dev.emi.emi.network.RecipeSyncS2CPacket;
 import dev.emi.emi.platform.EmiMain;
 import dev.emi.emi.registry.EmiCommands;
-import io.netty.buffer.Unpooled;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketDecoder;
-import net.minecraft.network.codec.PacketEncoder;
 import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
 
 public class EmiMainFabric implements ModInitializer {
 
@@ -55,7 +48,7 @@ public class EmiMainFabric implements ModInitializer {
 		PayloadTypeRegistry.playC2S().register(id, PacketCodec.ofStatic((buf, v) -> v.write(buf), decode));
 		ServerPlayNetworking.registerGlobalReceiver(id, (payload, context) -> {
 			context.player().getServer().execute(() -> {
-				((EmiPacket)payload).apply(context.player());
+				payload.apply(context.player());
 			});
 		});
 	}
