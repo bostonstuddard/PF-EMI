@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.google.common.collect.Lists;
 
+import dev.emi.emi.EmiRenderHelper;
 import dev.emi.emi.EmiPort;
 import dev.emi.emi.runtime.EmiDrawContext;
 import dev.emi.emi.screen.widget.config.ListWidget.Entry;
@@ -11,8 +12,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.Element;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 
 public class GroupNameWidget extends Entry {
@@ -59,7 +58,7 @@ public class GroupNameWidget extends Entry {
 		int button = click.button();
 		if (isMouseOver(mouseX, mouseY)) {
 			collapsed = !collapsed;
-			MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+			EmiRenderHelper.playClickSound();
 			return true;
 		}
 		return false;

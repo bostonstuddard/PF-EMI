@@ -6,11 +6,10 @@ import dev.emi.emi.EmiRenderHelper;
 import dev.emi.emi.runtime.EmiDrawContext;
 import dev.emi.emi.screen.widget.SizedButtonWidget;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
 
 public class ConfigJumpButton extends SizedButtonWidget {
 
-	public ConfigJumpButton(int x, int y, int u, int v, PressAction action, List<Text> text) {
+	public ConfigJumpButton(int x, int y, int u, int v, PressAction action, List<net.minecraft.text.Text> text) {
 		super(x, y, 16, 16, u, v, () -> true, action, text);
 		this.texture = EmiRenderHelper.CONFIG;
 	}
@@ -21,15 +20,15 @@ public class ConfigJumpButton extends SizedButtonWidget {
 	}
 
 	@Override
-	public void renderWidget(DrawContext raw, int mouseX, int mouseY, float delta) {
+	public void drawIcon(DrawContext raw, int mouseX, int mouseY, float delta) {
 		EmiDrawContext context = EmiDrawContext.wrap(raw);
 		if (this.isMouseOver(mouseX, mouseY)) {
 			context.setColor(0.5f, 0.6f, 1f);
 		}
-		context.push();
-		context.matrices().translate(0, 0, 100);
-		super.renderWidget(raw, mouseX, mouseY, delta);
-		context.pop();
-		context.resetColor();
+		try {
+			super.drawIcon(raw, mouseX, mouseY, delta);
+		} finally {
+			context.resetColor();
+		}
 	}
 }

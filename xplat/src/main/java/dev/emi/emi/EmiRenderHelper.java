@@ -24,6 +24,8 @@ import dev.emi.emi.runtime.EmiDrawContext;
 import dev.emi.emi.runtime.EmiLog;
 import dev.emi.emi.screen.EmiScreenManager;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
@@ -40,6 +42,10 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 public class EmiRenderHelper {
+	public static void playClickSound() {
+		MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+	}
+
 	public static final DecimalFormat TEXT_FORMAT = new DecimalFormat("#,###.##");
 	public static final Text EMPTY_TEXT = EmiPort.literal("");
 	public static final MinecraftClient CLIENT = MinecraftClient.getInstance();
