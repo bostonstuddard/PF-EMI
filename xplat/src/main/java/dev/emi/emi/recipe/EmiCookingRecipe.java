@@ -30,8 +30,10 @@ public class EmiCookingRecipe implements EmiRecipe {
 		this.category = category;
 		input = EmiIngredient.of(recipe.ingredient());
 		output = EmiStack.of(EmiPort.getOutput(recipe));
-		if (input.getEmiStacks().get(0).getItemStack().isOf(Items.WET_SPONGE)) {
-			input.getEmiStacks().get(0).setRemainder(EmiStack.of(Fluids.WATER, FluidUnit.BUCKET));
+		for (EmiStack stack : input.getEmiStacks()) {
+			if (stack.getItemStack().isOf(Items.WET_SPONGE)) {
+				stack.setRemainder(EmiStack.of(Fluids.WATER, FluidUnit.BUCKET));
+			}
 		}
 		this.recipe = recipe;
 		this.fuelMultiplier = fuelMultiplier;

@@ -2,6 +2,12 @@
 
 Project Flint's customized EMI build.
 
+## Port credits
+
+- [Emi and the EMI contributors](https://github.com/emilyploszaj/emi) created the original mod. See the [MIT license](LICENSE).
+- [ConcerroX's 1.21.11 port](https://github.com/emilyploszaj/emi/pull/1169) provided the starting point for PF-EMI's first 1.21.11 release.
+- [link-fgfgui's EMI fork](https://github.com/link-fgfgui/emi/tree/26.1) provided the basis for the 26.x ports.
+
 ## Current build target
 
 This tree targets **Minecraft 1.21.9** on **Fabric, Forge, and NeoForge**.
