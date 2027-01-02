@@ -1,6 +1,5 @@
 package dev.emi.emi.jemi.runtime;
 
-import java.util.List;
 import java.util.Optional;
 
 import dev.emi.emi.api.EmiDragDropHandler;
@@ -8,6 +7,7 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.jemi.JemiPlugin;
 import dev.emi.emi.jemi.JemiUtil;
 import dev.emi.emi.runtime.EmiDrawContext;
+import dev.emi.emi.runtime.EmiLog;
 import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -17,29 +17,37 @@ import net.minecraft.client.renderer.Rect2i;
 public class JemiDragDropHandler implements EmiDragDropHandler<Screen> {
 
 	@Override
-	@SuppressWarnings({"rawtypes", "unchecked"})
 	public boolean dropStack(Screen screen, EmiIngredient stack, int x, int y) {
 		try {
-			return this.<Object>drop(screen, (Optional<ITypedIngredient<Object>>) (Optional) JemiUtil.getTyped(stack.getEmiStacks().get(0)), x, y);
-		} catch (Exception e) {
+			return ingredient(stack).map(value -> drop(screen, value, x, y)).orElse(false);
+		} catch (RuntimeException | LinkageError e) {
+			EmiLog.error("Could not drop a JEI ingredient", e);
 			return false;
 		}
 	}
 
 	@Override
-	@SuppressWarnings({"rawtypes", "unchecked"})
-	public void render(Screen screen, EmiIngredient dragged, GuiGraphicsExtractor raw, int mouseX, int mouseY, float delta) {
+	public void render(Screen screen, EmiIngredient stack, GuiGraphicsExtractor draw, int mouseX, int mouseY, float delta) {
 		try {
-			this.<Object>render(screen, EmiDrawContext.wrap(raw), (Optional<ITypedIngredient<Object>>) (Optional) JemiUtil.getTyped(dragged.getEmiStacks().get(0)));
-		} catch (Exception e) {
+			ingredient(stack).ifPresent(value -> highlight(screen, value, EmiDrawContext.wrap(draw)));
+		} catch (RuntimeException | LinkageError e) {
+			EmiLog.error("Could not draw JEI drop targets", e);
 		}
 	}
 
-	private <I> boolean drop(Screen screen, Optional<ITypedIngredient<I>> optional, int x, int y) {
-		if (optional.isPresent()) {
-			for (IGhostIngredientHandler.Target<I> target : getTargets(screen, optional.get())) {
+	private static Optional<ITypedIngredient<?>> ingredient(EmiIngredient stack) {
+		if (JemiPlugin.runtime == null || stack.getEmiStacks().isEmpty()) {
+			return Optional.empty();
+		}
+		return JemiUtil.getTyped(stack.getEmiStacks().getFirst());
+	}
+
+	private static <T> boolean drop(Screen screen, ITypedIngredient<T> ingredient, int x, int y) {
+		for (IGhostIngredientHandler<Screen> handler : JemiPlugin.runtime.getScreenHelper().getGhostIngredientHandlers(screen)) {
+			for (IGhostIngredientHandler.Target<T> target : handler.getTargetsTyped(screen, ingredient, false)) {
 				if (target.getArea().contains(x, y)) {
-					target.accept(optional.get().getIngredient());
+					target.accept(ingredient.getIngredient());
+					handler.onComplete();
 					return true;
 				}
 			}
@@ -47,21 +55,12 @@ public class JemiDragDropHandler implements EmiDragDropHandler<Screen> {
 		return false;
 	}
 
-	private <I> void render(Screen screen, EmiDrawContext context, Optional<ITypedIngredient<I>> optional) {
-		if (optional.isPresent()) {
-			for (IGhostIngredientHandler.Target<I> target : getTargets(screen, optional.get())) {
-				Rect2i r = target.getArea();
-				context.fill(r.getX(), r.getY(), r.getWidth(), r.getHeight(), 0x8822BB33);
+	private static <T> void highlight(Screen screen, ITypedIngredient<T> ingredient, EmiDrawContext context) {
+		for (IGhostIngredientHandler<Screen> handler : JemiPlugin.runtime.getScreenHelper().getGhostIngredientHandlers(screen)) {
+			for (IGhostIngredientHandler.Target<T> target : handler.getTargetsTyped(screen, ingredient, false)) {
+				Rect2i area = target.getArea();
+				context.fill(area.getX(), area.getY(), area.getWidth(), area.getHeight(), 0x8822BB33);
 			}
 		}
-	}
-
-	private <I> List<IGhostIngredientHandler.Target<I>> getTargets(Screen screen, ITypedIngredient<I> typed) {
-		List<IGhostIngredientHandler<Screen>> handlers = JemiPlugin.runtime.getScreenHelper().getGhostIngredientHandlers(screen);
-		if (!handlers.isEmpty()) {
-			IGhostIngredientHandler<Screen> ghost = handlers.get(0);
-			return ghost.getTargetsTyped(screen, typed, false);
-		}
-		return List.of();
 	}
 }

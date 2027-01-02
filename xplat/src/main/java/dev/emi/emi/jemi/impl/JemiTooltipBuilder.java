@@ -6,6 +6,7 @@ import java.util.List;
 import com.google.common.collect.Lists;
 import com.mojang.datafixers.util.Either;
 
+import dev.emi.emi.EmiPort;
 import dev.emi.emi.runtime.EmiLog;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.ingredients.ITypedIngredient;
@@ -47,26 +48,25 @@ public class JemiTooltipBuilder implements ITooltipBuilder {
 
 	@Override
 	public void setIngredient(ITypedIngredient<?> typedIngredient) {
-		// EMI's methods bypass the vanilla tooltip render which accepts a stack, so this will do nothing
 	}
 
 	@Override
 	public void clear() {
 		lines.clear();
+		titleLine = null;
+		renderedTitle = null;
 	}
 
 	@Override
 	public void clearIngredient() {
-		// EMI does not support tooltip removal
 	}
 
 	@Override
 	public void addKeyUsageComponent(String translationKey, IJeiKeyMapping keyMapping) {
-		// EMI does not use JEI key mappings
 	}
 
 	private static Component asComponent(FormattedText text) {
-		return text instanceof Component component ? component : dev.emi.emi.EmiPort.copyText(text);
+		return text instanceof Component component ? component : EmiPort.copyText(text);
 	}
 
 	public List<ClientTooltipComponent> toClientComponents() {
@@ -80,7 +80,7 @@ public class JemiTooltipBuilder implements ITooltipBuilder {
 			line.right().ifPresent(data -> {
 				try {
 					tooltip.add(ClientTooltipComponent.create(data));
-				} catch (Exception e) {
+				} catch (RuntimeException | LinkageError e) {
 					EmiLog.error("Error converting TooltipComponent", e);
 				}
 			});
@@ -88,12 +88,12 @@ public class JemiTooltipBuilder implements ITooltipBuilder {
 		return tooltip;
 	}
 
-	public List<Component> toLegacyToComponents() {
+	public List<Component> getTextLines() {
 		return lines.stream().flatMap(line -> line.left().stream()).map(JemiTooltipBuilder::asComponent).toList();
 	}
 
 	public void removeAll(List<Component> components) {
-		// EMI does not support tooltip removal
+		lines.removeIf(line -> line.left().filter(components::contains).isPresent());
 	}
 
 	@Override

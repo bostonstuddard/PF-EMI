@@ -161,7 +161,6 @@ public class EmiRenderHelper {
 				mutable.add(comp);
 			}
 		}
-		context.enableDepthTest();
 		context.resetColor();
 		List<ClientTooltipComponent> finalMutable = mutable;
 		context.deferTooltip(() -> context.raw().tooltip(CLIENT.font, finalMutable, x, finalY, positioner, null, 1));
@@ -218,7 +217,6 @@ public class EmiRenderHelper {
 	}
 
 	public static void renderIngredient(EmiIngredient ingredient, EmiDrawContext context, int x, int y) {
-		context.enableDepthTest();
 		context.push();
 		context.drawTexture(WIDGETS, x, y, 8, 252, 4, 4);
 		context.pop();
@@ -226,7 +224,6 @@ public class EmiRenderHelper {
 
 	public static void renderTag(EmiIngredient ingredient, EmiDrawContext context, int x, int y) {
 		if (ingredient.getEmiStacks().size() > 1) {
-			context.enableDepthTest();
 			context.push();
 			context.drawTexture(WIDGETS, x, y + 12, 0, 252, 4, 4);
 			context.pop();
@@ -241,7 +238,6 @@ public class EmiRenderHelper {
 					renderCatalyst(ingredient, context, x, y);
 				} else {
 					context.push();
-					context.enableDepthTest();
 					context.drawTexture(WIDGETS, x + 12, y, 4, 252, 4, 4);
 					context.pop();
 				}
@@ -251,7 +247,6 @@ public class EmiRenderHelper {
 	}
 
 	public static void renderCatalyst(EmiIngredient ingredient, EmiDrawContext context, int x, int y) {
-		context.enableDepthTest();
 		context.push();
 		context.drawTexture(WIDGETS, x + 12, y, 12, 252, 4, 4);
 		context.pop();
@@ -260,7 +255,6 @@ public class EmiRenderHelper {
 
 	public static void renderRecipeFavorite(EmiIngredient ingredient, EmiDrawContext context, int x, int y) {
 		context.push();
-		context.enableDepthTest();
 		context.drawTexture(WIDGETS, x + 12, y, 16, 252, 4, 4);
 		context.pop();
 		return;

@@ -1,5 +1,9 @@
 package dev.emi.emi.runtime;
 
+import java.util.List;
+
+import org.joml.Matrix3x2fStack;
+
 import dev.emi.emi.api.stack.EmiIngredient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -7,18 +11,12 @@ import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
-import java.util.ArrayList;
-import java.util.List;
-
-import org.joml.Matrix3x2fStack;
 
 public class EmiDrawContext {
 	private final Minecraft client = Minecraft.getInstance();
 	private final GuiGraphicsExtractor context;
-	private boolean overlay = false;
 	private int color = -1;
-	private static final List<Runnable> DEFERRED_TOOLTIPS = new ArrayList<>();
-	
+
 	private EmiDrawContext(GuiGraphicsExtractor context) {
 		this.context = context;
 	}
@@ -112,27 +110,32 @@ public class EmiDrawContext {
 	}
 
 	private static int opaqueColor(int color) {
-		return color | 0xFF000000;
+		return (color & 0xFF000000) == 0 ? color | 0xFF000000 : color;
 	}
 
+	// Retain the old entry points for compiled plugins. GUI pipelines own depth and blending.
+	@Deprecated
 	public void enableDepthTest() {
 	}
 
+	@Deprecated
 	public void disableDepthTest() {
 	}
 
+	@Deprecated
 	public void enableBlend() {
 	}
 
+	@Deprecated
 	public void disableBlend() {
 	}
 
+	@Deprecated
 	public void setOverlay(boolean overlay) {
-		this.overlay = overlay;
 	}
 
 	public void resetColor() {
-		setColor(1f, 1f, 1f, 1f);
+		color = -1;
 	}
 
 	public void setColor(float r, float g, float b) {
@@ -140,14 +143,11 @@ public class EmiDrawContext {
 	}
 
 	public void setColor(float r, float g, float b, float a) {
-		int ri = (int)(r * 255) & 0xFF;
-		int gi = (int)(g * 255) & 0xFF;
-		int bi = (int)(b * 255) & 0xFF;
-		int ai = (int)(a * 255) & 0xFF;
-		this.color = (ai << 24) | (ri << 16) | (gi << 8) | bi;
-		if (ai == 255 && ri == 255 && gi == 255 && bi == 255) {
-			this.color = -1;
-		}
+		color = channel(a) << 24 | channel(r) << 16 | channel(g) << 8 | channel(b);
+	}
+
+	private static int channel(float value) {
+		return Math.clamp(Math.round(value * 255f), 0, 255);
 	}
 
 	public int getColor() {
@@ -166,17 +166,23 @@ public class EmiDrawContext {
 		stack.render(raw(), x, y, delta, flags);
 	}
 
-	public void deferTooltip(Runnable tooltipRenderer) {
-		DEFERRED_TOOLTIPS.add(tooltipRenderer);
+	public void deferTooltip(Runnable renderer) {
+		((TooltipQueue) (Object) context).emi$deferTooltip(renderer);
 	}
 
 	public void flushDeferredTooltips() {
-		if (!DEFERRED_TOOLTIPS.isEmpty()) {
+		List<Runnable> pending = ((TooltipQueue) (Object) context).emi$takeTooltips();
+		if (!pending.isEmpty()) {
 			context.nextStratum();
-			for (Runnable r : DEFERRED_TOOLTIPS) {
-				r.run();
+			for (Runnable renderer : pending) {
+				renderer.run();
 			}
-			DEFERRED_TOOLTIPS.clear();
 		}
+	}
+
+	public interface TooltipQueue {
+		void emi$deferTooltip(Runnable renderer);
+
+		List<Runnable> emi$takeTooltips();
 	}
 }

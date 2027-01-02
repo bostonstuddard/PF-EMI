@@ -39,6 +39,7 @@ public class JemiRecipeSlotBuilder implements IRecipeSlotBuilder {
 	public OffsetDrawable background, overlay;
 	public Map<IIngredientType<?>, IngredientRenderer<?>> renderers; 
 	public TankInfo tankInfo;
+	int paddingTop, paddingBottom, paddingLeft, paddingRight;
 
 	public JemiRecipeSlotBuilder(RecipeIngredientRole role, int x, int y) {
 		this.acceptor = new JemiIngredientAcceptor(role);
@@ -188,7 +189,10 @@ public class JemiRecipeSlotBuilder implements IRecipeSlotBuilder {
 
 	@Override
 	public IRecipeSlotBuilder setHoverPadding(int paddingTop, int paddingBottom, int paddingLeft, int paddingRight) {
-		// Existing slot hover bounds are provided by the EMI slot widget.
+		this.paddingTop = paddingTop;
+		this.paddingBottom = paddingBottom;
+		this.paddingLeft = paddingLeft;
+		this.paddingRight = paddingRight;
 		return this;
 	}
 
@@ -239,18 +243,24 @@ public class JemiRecipeSlotBuilder implements IRecipeSlotBuilder {
 	}
 
 	@Override
-    public IRecipeSlotBuilder setPosition(int areaX, int areaY, int areaWidth, int areaHeight,
-            HorizontalAlignment h, VerticalAlignment v) {
-        return setPosition(areaX + h.getXPos(areaWidth, getWidth()), areaY + v.getYPos(areaHeight, getHeight()));
-    }
+	public IRecipeSlotBuilder setPosition(int areaX, int areaY, int areaWidth, int areaHeight,
+			HorizontalAlignment h, VerticalAlignment v) {
+		return setPosition(areaX + h.getXPos(areaWidth, getWidth()), areaY + v.getYPos(areaHeight, getHeight()));
+	}
 
 	@Override
 	public int getWidth() {
+		if (tankInfo != null) {
+			return tankInfo.width() + 2;
+		}
 		return large ? 26 : 18;
 	}
 
 	@Override
 	public int getHeight() {
+		if (tankInfo != null) {
+			return tankInfo.height() + 2;
+		}
 		return large ? 26 : 18;
 	}
 

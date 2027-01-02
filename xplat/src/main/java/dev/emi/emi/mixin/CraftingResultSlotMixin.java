@@ -1,12 +1,13 @@
 package dev.emi.emi.mixin;
 
-import java.util.Optional;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeMap;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Final;
@@ -31,15 +32,21 @@ public class CraftingResultSlotMixin {
 	@Inject(at = @At("HEAD"), method = "checkTakeAchievements(Lnet/minecraft/world/item/ItemStack;)V")
 	private void onCrafted(ItemStack stack, CallbackInfo info) {
 		Level world = player.level();
-		if (world.isClientSide()) {
-			Optional<CraftingRecipe> opt = EmiPort.getRecipeMap().values().stream()
-				.filter(h -> h.value() instanceof CraftingRecipe cr && cr.matches(craftSlots.asPositionedCraftInput().input(), world))
-				.findFirst().map(RecipeHolder::value).map(r -> (CraftingRecipe) r);
-			if (opt.isPresent()) {
-				EmiRecipe recipe = EmiApi.getRecipeManager().getRecipe(EmiPort.getId(opt.get()));
+		if (!world.isClientSide()) {
+			return;
+		}
+		RecipeMap recipes = EmiPort.getRecipeMap();
+		if (recipes == null) {
+			return;
+		}
+		CraftingInput input = craftSlots.asPositionedCraftInput().input();
+		for (RecipeHolder<CraftingRecipe> entry : recipes.byType(RecipeType.CRAFTING)) {
+			if (entry.value().matches(input, world)) {
+				EmiRecipe recipe = EmiApi.getRecipeManager().getRecipe(entry.id().identifier());
 				if (recipe != null) {
 					EmiSidebars.craft(recipe);
 				}
+				return;
 			}
 		}
 	}

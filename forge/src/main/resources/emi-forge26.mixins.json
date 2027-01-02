@@ -9,6 +9,7 @@
     "accessor.CraftingResultSlotAccessor",
     "accessor.DecoratedPotRecipeAccessor",
     "accessor.GuiGraphicsAccessor",
+    "accessor.RenderTargetAccessor",
     "accessor.HandledScreenAccessor",
     "accessor.ItemStackRenderStateAccessor",
     "accessor.OrderedTextTooltipComponentAccessor",
