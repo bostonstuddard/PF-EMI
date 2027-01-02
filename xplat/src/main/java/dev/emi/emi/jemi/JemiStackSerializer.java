@@ -1,7 +1,5 @@
 package dev.emi.emi.jemi;
 
-import java.util.Optional;
-
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -9,7 +7,9 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.stack.serializer.EmiIngredientSerializer;
 import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.ingredients.IIngredientHelper;
 import mezz.jei.api.ingredients.IIngredientType;
+import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.runtime.IIngredientManager;
 import net.minecraft.util.JsonHelper;
 
@@ -27,13 +27,27 @@ public class JemiStackSerializer implements EmiIngredientSerializer<JemiStack> {
 	}
 	
 	public EmiStack create(String uid, long amount) {
+		// Older favorites only stored the ingredient UID.
 		for (IIngredientType<?> type : manager.getRegisteredIngredientTypes()) {
-			if (type == VanillaTypes.ITEM_STACK || type == JemiUtil.getFluidType()) {
-				continue;
+			EmiStack stack = findIngredient(type, uid, amount);
+			if (!stack.isEmpty()) {
+				return stack;
 			}
-			Optional<EmiStack> opt = manager.getIngredientTypeForUid(uid).map(JemiUtil::getStack); // TODO
-			if (opt.isPresent()) {
-				return opt.get().setAmount(amount);
+		}
+		return EmiStack.EMPTY;
+	}
+
+	private <T> EmiStack findIngredient(IIngredientType<T> type, String uid, long amount) {
+		if (type == VanillaTypes.ITEM_STACK || type == JemiUtil.getFluidType()) {
+			return EmiStack.EMPTY;
+		}
+		IIngredientHelper<T> helper = manager.getIngredientHelper(type);
+		for (T ingredient : manager.getAllIngredients(type)) {
+			if (uid.equals(String.valueOf(helper.getUid(ingredient, UidContext.Ingredient)))) {
+				EmiStack stack = JemiUtil.getStack(type, ingredient);
+				if (!stack.isEmpty()) {
+					return stack.setAmount(amount);
+				}
 			}
 		}
 		return EmiStack.EMPTY;
@@ -52,7 +66,13 @@ public class JemiStackSerializer implements EmiIngredientSerializer<JemiStack> {
 				remainder = stack;
 			}
 		}
-		EmiStack stack = create(uid, amount);
+		EmiStack stack = json.has("ingredient_type")
+			? manager.getIngredientTypeForUid(json.get("ingredient_type").getAsString())
+				.map(type -> findIngredient(type, uid, amount)).orElse(EmiStack.EMPTY)
+			: create(uid, amount);
+		if (stack.isEmpty()) {
+			return EmiStack.EMPTY;
+		}
 		if (chance != 1) {
 			stack.setChance(chance);
 		}
@@ -66,6 +86,7 @@ public class JemiStackSerializer implements EmiIngredientSerializer<JemiStack> {
 	public JsonElement serialize(JemiStack stack) {
 		JsonObject json = new JsonObject();
 		json.addProperty("type", getType());
+		json.addProperty("ingredient_type", stack.getJeiType().getUid());
 		json.addProperty("uid", stack.getJeiUid());
 		if (stack.getAmount() != 1) {
 			json.addProperty("amount", stack.getAmount());
@@ -78,11 +99,9 @@ public class JemiStackSerializer implements EmiIngredientSerializer<JemiStack> {
 			if (!remainder.getRemainder().isEmpty()) {
 				remainder = remainder.copy().setRemainder(EmiStack.EMPTY);
 			}
-			if (remainder.getRemainder().isEmpty()) {
-				JsonElement remainderElement = EmiIngredientSerializer.getSerialized(remainder);
-				if (remainderElement != null) {
-					json.add("remainder", remainderElement);
-				}
+			JsonElement remainderElement = EmiIngredientSerializer.getSerialized(remainder);
+			if (remainderElement != null) {
+				json.add("remainder", remainderElement);
 			}
 		}
 		return json;

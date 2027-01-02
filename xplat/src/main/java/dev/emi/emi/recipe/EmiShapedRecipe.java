@@ -1,9 +1,9 @@
 package dev.emi.emi.recipe;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-
-import com.google.common.collect.Lists;
 
 import dev.emi.emi.EmiPort;
 import dev.emi.emi.EmiUtil;
@@ -59,23 +59,17 @@ public class EmiShapedRecipe extends EmiCraftingRecipe {
 	}
 
 	private static List<EmiIngredient> padIngredients(ShapedRecipe recipe) {
-		List<EmiIngredient> list = Lists.newArrayList();
-		int i = 0;
-		for (int y = 0; y < 3; y++) {
-			for (int x = 0; x < 3; x++) {
-				if (x >= recipe.getWidth() || y >= recipe.getHeight() || i >= recipe.getIngredients().size()) {
-					list.add(EmiStack.EMPTY);
-				} else {
-                    // TODO: is this correct?
-                    Optional<Ingredient> ingredient = recipe.getIngredients().get(i++);
-                    if (ingredient.isPresent()) {
-                        list.add(EmiIngredient.of(ingredient.get()));
-                    } else {
-                        list.add(EmiStack.EMPTY);
-                    }
+		List<EmiIngredient> grid = new ArrayList<>(Collections.nCopies(9, EmiStack.EMPTY));
+		int width = recipe.getWidth();
+		List<Optional<Ingredient>> ingredients = recipe.getIngredients();
+		for (int y = 0; y < Math.min(3, recipe.getHeight()); y++) {
+			for (int x = 0; x < Math.min(3, width); x++) {
+				int index = y * width + x;
+				if (index < ingredients.size()) {
+					grid.set(y * 3 + x, ingredients.get(index).map(EmiIngredient::of).orElse(EmiStack.EMPTY));
 				}
 			}
 		}
-		return list;
+		return grid;
 	}
 }

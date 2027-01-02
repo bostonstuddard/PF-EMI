@@ -1,12 +1,15 @@
-# EMI - Project Flint
+# PF-EMI for ProjectFlint
 
-**PF-EMI** or **EMI - Port Forward** started as a _standalone port forward_ for 1.21.11 for my mod, ProjectFlint, and has now become a widely used port for 1.21.2+, featuring NeoForge, Forge, and Fabric versions. Port Forward exists to not only port forward the last features from the prev. version of EMI, but also so it can add new features for the newest versions, improving EMI overall. Below is EMI's direct description.
+This Fabric build includes ProjectFlint-specific recipes and integration. For the general release, select the branch matching your Minecraft version.
 
-# ProjectFlint branch
+## Port credits
 
-This branch is the source code for the *standalone* mod jar. This branch is NOT for the EMI - Port Forward public use, and will not work for anything besides ProjectFlint. ProjectFlint is it's own mod, with it's own items, and this is built for that. Please refer to a different branch for info on the mod you are *probably* looking for.
+- [Emi and the EMI contributors](https://github.com/emilyploszaj/emi) created the original mod. See the [MIT license](LICENSE).
+- [ConcerroX's 1.21.11 port](https://github.com/emilyploszaj/emi/pull/1169) provided the starting point for PF-EMI's first 1.21.11 release.
+- [link-fgfgui's EMI fork](https://github.com/link-fgfgui/emi/tree/26.1) provided the basis for the 26.x ports.
 
-# EMI's Main Changes
+## About EMI
+
 EMI is a featureful and accessible item and recipe viewer for Minecraft.
 
 ![EMI Interface](https://user-images.githubusercontent.com/14813658/224562247-1588064e-39ef-475a-9108-d7a357af6939.png)

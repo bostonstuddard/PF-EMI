@@ -33,13 +33,13 @@ public class EmiClientFabric implements ClientModInitializer {
 		EmiData.init(reloader -> {
 			ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(new IdentifiableResourceReloadListener() {
 
-                @Override
-                public CompletableFuture<Void> reload(Store store, Executor prepareExecutor,
-                                                      Synchronizer reloadSynchronizer, Executor applyExecutor) {
-                    return reloader.reload(store, prepareExecutor, reloadSynchronizer, applyExecutor);
-                }
+				@Override
+				public CompletableFuture<Void> reload(Store store, Executor prepareExecutor,
+													Synchronizer reloadSynchronizer, Executor applyExecutor) {
+					return reloader.reload(store, prepareExecutor, reloadSynchronizer, applyExecutor);
+				}
 
-                @Override
+				@Override
 				public String getName() {
 					return reloader.getName();
 				}
@@ -51,19 +51,7 @@ public class EmiClientFabric implements ClientModInitializer {
 			});
 		});
 
-        ClientRecipeSynchronizedEvent.EVENT.register((minecraft, synchronizedRecipes) -> {
-            EmiReloadManager.reloadRecipes();
-        });
-
-//		PreparableModelLoadingPlugin.<List<Identifier>>register((manager, executor) -> {
-//			return CompletableFuture.supplyAsync(() -> {
-//				List<Identifier> ids = Lists.newArrayList();
-//				EmiTags.registerTagModels(manager, id -> ids.add(id.id()), "");
-//				return ids;
-//			}, executor);
-//		}, (ids, context) -> {
-//			context.addModels(ids);
-//		}); TODO
+		ClientRecipeSynchronizedEvent.EVENT.register((minecraft, recipes) -> EmiReloadManager.reloadRecipes());
 
 		EmiNetwork.initClient(packet -> {
 			if (ClientPlayNetworking.canSend(packet.getId())) {
@@ -78,9 +66,7 @@ public class EmiClientFabric implements ClientModInitializer {
 
 	private <T extends EmiPacket> void registerPacketReader(CustomPayload.Id<T> id, PacketDecoder<RegistryByteBuf, T> decode) {
 		ClientPlayNetworking.registerGlobalReceiver(id, (payload, context) -> {
-			context.client().execute(() -> {
-				payload.apply(context.client().player);
-			});
+			context.client().execute(() -> payload.apply(context.client().player));
 		});
 	}
 }

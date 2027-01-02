@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import net.minecraft.util.context.ContextParameterMap;
 import org.jetbrains.annotations.Nullable;
 
 import com.google.common.collect.Maps;
@@ -40,43 +39,43 @@ public class JemiRecipeSlotBuilder implements IRecipeSlotBuilder {
 		this.y = y;
 	}
 
-    @Override
-    public IRecipeSlotBuilder add(SlotDisplay slotDisplay) {
-        acceptor.add(slotDisplay);
-        return this;
-    }
+	@Override
+	public IRecipeSlotBuilder add(SlotDisplay slotDisplay) {
+		acceptor.add(slotDisplay);
+		return this;
+	}
 
-    @Override
-    public IRecipeSlotBuilder add(Fluid fluid) {
-        acceptor.add(fluid);
-        return this;
-    }
+	@Override
+	public IRecipeSlotBuilder add(Fluid fluid) {
+		acceptor.add(fluid);
+		return this;
+	}
 
-    @Override
-    public IRecipeSlotBuilder add(Fluid fluid, long l) {
-        acceptor.add(fluid, l);
-        return this;
-    }
+	@Override
+	public IRecipeSlotBuilder add(Fluid fluid, long l) {
+		acceptor.add(fluid, l);
+		return this;
+	}
 
-    @Override
-    public IRecipeSlotBuilder add(Fluid fluid, long l, ComponentChanges componentChanges) {
-        acceptor.add(fluid, l, componentChanges);
-        return this;
-    }
+	@Override
+	public IRecipeSlotBuilder add(Fluid fluid, long l, ComponentChanges componentChanges) {
+		acceptor.add(fluid, l, componentChanges);
+		return this;
+	}
 
-    @Override
-    public IRecipeSlotBuilder add(Ingredient ingredient) {
-        acceptor.add(ingredient);
-        return this;
-    }
+	@Override
+	public IRecipeSlotBuilder add(Ingredient ingredient) {
+		acceptor.add(ingredient);
+		return this;
+	}
 
-    @Override
-    public <I> IRecipeSlotBuilder add(IIngredientType<I> iIngredientType, I i) {
-        acceptor.add(iIngredientType, i);
-        return this;
-    }
+	@Override
+	public <I> IRecipeSlotBuilder add(IIngredientType<I> iIngredientType, I i) {
+		acceptor.add(iIngredientType, i);
+		return this;
+	}
 
-    @Override
+	@Override
 	public <I> IRecipeSlotBuilder addIngredients(IIngredientType<I> ingredientType, List<@Nullable I> ingredients) {
 		acceptor.addIngredients(ingredientType, ingredients);
 		return this;
@@ -108,12 +107,6 @@ public class JemiRecipeSlotBuilder implements IRecipeSlotBuilder {
 		acceptor.add(fluid, amount, componentChanges);
 		return this;
 	}
-
-//	@Override
-//	public IRecipeSlotBuilder addTooltipCallback(IRecipeSlotTooltipCallback tooltipCallback) {
-//		this.tooltipCallback = tooltipCallback;
-//		return this;
-//	} TODO
 
 	@Override
 	public IRecipeSlotBuilder setSlotName(String slotName) {
@@ -163,7 +156,11 @@ public class JemiRecipeSlotBuilder implements IRecipeSlotBuilder {
 
 	@Override
 	public IRecipeSlotBuilder addRichTooltipCallback(IRecipeSlotRichTooltipCallback tooltipCallback) {
-		richTooltipCallback = tooltipCallback;
+		IRecipeSlotRichTooltipCallback previous = richTooltipCallback;
+		richTooltipCallback = previous == null ? tooltipCallback : (slot, tooltip) -> {
+			previous.onRichTooltip(slot, tooltip);
+			tooltipCallback.onRichTooltip(slot, tooltip);
+		};
 		return this;
 	}
 
@@ -183,11 +180,17 @@ public class JemiRecipeSlotBuilder implements IRecipeSlotBuilder {
 
 	@Override
 	public int getWidth() {
+		if (tankInfo != null) {
+			return tankInfo.width() + 2;
+		}
 		return large ? 26 : 18;
 	}
 
 	@Override
 	public int getHeight() {
+		if (tankInfo != null) {
+			return tankInfo.height() + 2;
+		}
 		return large ? 26 : 18;
 	}
 

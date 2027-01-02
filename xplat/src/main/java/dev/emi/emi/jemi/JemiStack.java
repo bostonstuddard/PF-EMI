@@ -43,9 +43,12 @@ public class JemiStack<T> extends EmiStack {
 		}
 	}
 
-    // TODO: review this
+	IIngredientType<T> getJeiType() {
+		return type;
+	}
+
 	public String getJeiUid() {
-		return helper.getUid(ingredient, UidContext.Ingredient).toString();
+		return String.valueOf(helper.getUid(ingredient, UidContext.Ingredient));
 	}
 
 	@Override
@@ -54,14 +57,22 @@ public class JemiStack<T> extends EmiStack {
 		int xOff = (16 - renderer.getWidth()) / 2;
 		int yOff = (16 - renderer.getHeight()) / 2;
 		context.push();
-		context.matrices().translate(x + xOff, y + yOff/*, 0*/);
-		renderer.render(context.raw(), ingredient);
-		context.pop();
+		try {
+			context.matrices().translate(x + xOff, y + yOff);
+			renderer.render(context.raw(), ingredient);
+		} finally {
+			context.pop();
+		}
 	}
 
 	@Override
 	public JemiStack<T> copy() {
-		return new JemiStack<T>(type, helper, renderer, helper.copyIngredient(ingredient));
+		JemiStack<T> copy = new JemiStack<>(type, helper, renderer, helper.copyIngredient(ingredient));
+		copy.setAmount(getAmount());
+		copy.setChance(getChance());
+		copy.setRemainder(getRemainder().copy());
+		copy.comparison = comparison;
+		return copy;
 	}
 
 	@Override
@@ -95,7 +106,7 @@ public class JemiStack<T> extends EmiStack {
 		MinecraftClient client = MinecraftClient.getInstance();
 		JemiTooltipBuilder builder = new JemiTooltipBuilder();
 		renderer.getTooltip(builder, ingredient, client.options.advancedItemTooltips ? TooltipType.ADVANCED : TooltipType.BASIC);
-		list.addAll(builder.tooltip);
+		list.addAll(builder.toClientComponents());
 
 		Identifier id = getId();
 		if (EmiConfig.appendModId && id != null) {

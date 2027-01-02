@@ -605,19 +605,30 @@ public class EmiScreenManager {
 		EmiScreenBase base = EmiScreenBase.getCurrent();
 		if (!base.isEmpty()) {
 			EmiProfiler.push("sidebar");
-			for (SidebarPanel panel : panels) {
-				panel.drawBackground(context, mouseX, mouseY, delta);
+			try {
+				for (SidebarPanel panel : panels) {
+					panel.drawBackground(context, mouseX, mouseY, delta);
+				}
+			} finally {
+				EmiProfiler.pop();
 			}
 		}
 	}
 
 	public static void render(EmiDrawContext context, int mouseX, int mouseY, float delta) {
 		EmiProfiler.push("emi");
+		try {
+			renderScreen(context, mouseX, mouseY, delta);
+		} finally {
+			EmiProfiler.pop();
+		}
+	}
+
+	private static void renderScreen(EmiDrawContext context, int mouseX, int mouseY, float delta) {
 		updateMouse(mouseX, mouseY);
 		recalculate();
 		EmiScreenBase base = EmiScreenBase.getCurrent();
 		if (base.isEmpty()) {
-			EmiProfiler.pop();
 			return;
 		}
 		boolean visible = !isDisabled();
@@ -642,9 +653,7 @@ public class EmiScreenManager {
 						context.drawTextWithShadow(EmiPort.translatable("emi.reloading.worry"), reloadInfoX, screenHeight - 36);
 					}
 				}
-			} else {
 			}
-			EmiProfiler.pop();
 			lastHoveredCraftable = null;
 			return;
 		} else if (EmiRecipes.activeWorker != null) {
@@ -654,21 +663,20 @@ public class EmiScreenManager {
 			renderDevMode(context, mouseX, mouseY, delta, base);
 		}
 		EmiProfiler.push("sidebars");
-		for (SidebarPanel panel : panels) {
-			panel.render(context, mouseX, mouseY, delta);
+		try {
+			for (SidebarPanel panel : panels) {
+				panel.render(context, mouseX, mouseY, delta);
+			}
+			renderLastHoveredCraftable(context, mouseX, mouseY, delta, base);
+		} finally {
+			EmiProfiler.pop();
 		}
-
-		renderLastHoveredCraftable(context, mouseX, mouseY, delta, base);
-
-		EmiProfiler.pop();
 
 		renderExclusionAreas(context, mouseX, mouseY, delta, base);
 
 		EmiProfiler.swap("slots");
 		renderSlotOverlays(context, mouseX, mouseY, delta, base);
-		EmiProfiler.pop();
 
-		context.disableDepthTest();
 	}
 
 	public static void drawForeground(EmiDrawContext context, int mouseX, int mouseY, float delta) {
@@ -764,7 +772,7 @@ public class EmiScreenManager {
 				}
 			}
 			if (cursor.isEmpty() && draggedStack.isEmpty()) {
-				EmiProfiler.swap("hover");
+				EmiProfiler.push("hover");
 				try {
 					EmiIngredient hov = EmiStack.EMPTY;
 					SidebarType sidebar = SidebarType.NONE;
@@ -1539,7 +1547,6 @@ public class EmiScreenManager {
 					}
 				}
 				if (isVisible()) {
-					context.enableDepthTest();
 					context.resetColor();
 					int headerOffset = header ? 18 : 0;
 					if (theme == SidebarTheme.VANILLA) {
@@ -1552,13 +1559,11 @@ public class EmiScreenManager {
 					} else if (theme == SidebarTheme.MODERN) {
 						int offset = 2;
 						for (ScreenSpace space : getSpaces()) {
-							context.enableBlend();
 							context.drawTexture(EmiRenderHelper.GRID, space.tx, space.ty, space.tw * ENTRY_SIZE,
 								space.th * ENTRY_SIZE, 0, 0, space.tw, space.th, 2, offset);
 							if (space.th % 2 == 1) {
 								offset *= -1;
 							}
-							context.disableBlend();
 						}
 					}
 					for (ScreenSpace space : getSpaces()) {
@@ -1761,8 +1766,6 @@ public class EmiScreenManager {
 
 		public void render(EmiDrawContext context, int mouseX, int mouseY, float delta, int startIndex) {
 			if (this.pageSize > 0) {
-				context.enableDepthTest();
-				EmiPort.setPositionTexShader();
 				context.setColor(1.0F, 1.0F, 1.0F, 1.0F);
 				int hx = -1, hy = -1;
 				batcher.begin(0, 0, 0);
@@ -1786,10 +1789,8 @@ public class EmiScreenManager {
 						batcher.render(stack, context.raw(), cx + 1, cy + 1, delta);
 						if (getType() == SidebarType.INDEX) {
 							if (EmiConfig.editMode && EmiHidden.isHidden(stack)) {
-								context.enableDepthTest();
 								context.fill(cx, cy, ENTRY_SIZE, ENTRY_SIZE, 0x33ff0000);
 							} else if (EmiConfig.highlightDefaulted && BoM.getRecipe(stack) != null) {
-								context.enableDepthTest();
 								context.fill(cx, cy, ENTRY_SIZE, ENTRY_SIZE, 0x3300ff00);
 							}
 						}

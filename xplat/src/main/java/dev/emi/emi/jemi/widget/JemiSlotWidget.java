@@ -1,20 +1,14 @@
 package dev.emi.emi.jemi.widget;
 
 import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 import com.google.common.collect.Lists;
-import com.mojang.blaze3d.systems.RenderSystem;
 
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.widget.Bounds;
 import dev.emi.emi.api.widget.SlotWidget;
 import dev.emi.emi.jemi.JemiStack;
-import dev.emi.emi.jemi.JemiUtil;
-import dev.emi.emi.jemi.impl.JemiIngredientAcceptor;
 import dev.emi.emi.jemi.impl.JemiRecipeSlot;
 import dev.emi.emi.jemi.impl.JemiTooltipBuilder;
 import dev.emi.emi.runtime.EmiDrawContext;
@@ -24,20 +18,19 @@ import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.tooltip.TooltipComponent;
-import net.minecraft.text.Text;
 
 public class JemiSlotWidget extends SlotWidget {
 	public final JemiRecipeSlot slot;
 
 	public JemiSlotWidget(JemiRecipeSlot slot, EmiRecipe recipe) {
-		super(slot.stack, slot.x - (slot.large ? 6 : 1) , slot.y - (slot.large ? 6 : 1));
+		super(slot.stack, slot.x - (slot.large ? 5 : 1), slot.y - (slot.large ? 5 : 1));
 		this.slot = slot;
 		slot.widget = this;
 		if (slot.getRole() == RecipeIngredientRole.OUTPUT) {
 			this.recipeContext(recipe);
 		}
 		this.drawBack(slot.defaultBackground);
-		IIngredientRenderer<?> renderer = getRenderer();
+		IIngredientRenderer<?> renderer = getRenderer(slot);
 		if (renderer != null) {
 			this.customBackground(null, 0, 0, renderer.getWidth() + 2, renderer.getHeight() + 2);
 		} else if (slot.large) {
@@ -45,30 +38,36 @@ public class JemiSlotWidget extends SlotWidget {
 		}
 	}
 
-	private ITypedIngredient<?> getIngredient() {
-		if (slot.renderers != null) {
-			Optional<ITypedIngredient<?>> opt = JemiUtil.getTyped(getStack().getEmiStacks().get(0));
-			if (opt.isPresent()) {
-				return opt.get();
-			}
+	static IIngredientRenderer<?> getRenderer(JemiRecipeSlot slot) {
+		if (slot.renderers == null || slot.renderers.isEmpty()) {
+			return null;
 		}
-		return null;
+		return slot.getDisplayedIngredient().map(typed -> slot.renderers.get(typed.getType()))
+			.map(renderer -> renderer.renderer()).orElse(null);
 	}
 
-	private IIngredientRenderer<?> getRenderer() {
-		ITypedIngredient<?> typed = getIngredient();
-		if (typed != null) {
-			if (slot.renderers.containsKey(typed.getType())) {
-				return slot.renderers.get(typed.getType()).renderer();
-			}
+	@Override
+	public EmiIngredient getStack() {
+		return slot.getDisplayStack();
+	}
+
+	@Override
+	public Bounds getBounds() {
+		if (!slot.visible) {
+			return Bounds.EMPTY;
 		}
-		return null;
+		Bounds size = super.getBounds();
+		int border = slot.large ? 5 : 1;
+		return new Bounds(slot.x - border, slot.y - border, size.width(), size.height());
 	}
 
 	@Override
 	public void render(DrawContext raw, int mouseX, int mouseY, float delta) {
+		if (!slot.visible) {
+			return;
+		}
 		if (slot.background != null) {
-			slot.background.drawable().draw(raw, x + 1 + slot.background.xOff(), y + 1 + slot.background.yOff());
+			slot.background.drawable().draw(raw, slot.x + slot.background.xOff(), slot.y + slot.background.yOff());
 		}
 		super.render(raw, mouseX, mouseY, delta);
 	}
@@ -77,17 +76,20 @@ public class JemiSlotWidget extends SlotWidget {
 	@SuppressWarnings({"rawtypes", "unchecked"})
 	public void drawStack(DrawContext raw, int mouseX, int mouseY, float delta) {
 		EmiDrawContext context = EmiDrawContext.wrap(raw);
-		IIngredientRenderer renderer = getRenderer();
-		if (renderer != null) {
-			ITypedIngredient<?> typed = getIngredient();
+		ITypedIngredient<?> typed = slot.renderers == null || slot.renderers.isEmpty()
+			? null : slot.getDisplayedIngredient().orElse(null);
+		if (typed != null && slot.renderers.containsKey(typed.getType())) {
+			IIngredientRenderer renderer = slot.renderers.get(typed.getType()).renderer();
 			Bounds bounds = getBounds();
 			int xOff = bounds.x() + (bounds.width() - 16) / 2 + (16 - renderer.getWidth()) / 2;
 			int yOff = bounds.y() + (bounds.height() - 16) / 2 + (16 - renderer.getHeight()) / 2;
-			context.enableBlend();
 			context.push();
-			context.matrices().translate(xOff, yOff/*, 0*/);
-			renderer.render(context.raw(), typed.getIngredient());
-			context.pop();
+			try {
+				context.matrices().translate(xOff, yOff);
+				renderer.render(context.raw(), typed.getIngredient());
+			} finally {
+				context.pop();
+			}
 			return;
 		}
 		super.drawStack(context.raw(), mouseX, mouseY, delta);
@@ -97,11 +99,12 @@ public class JemiSlotWidget extends SlotWidget {
 	public void drawOverlay(DrawContext raw, int mouseX, int mouseY, float delta) {
 		EmiDrawContext context = EmiDrawContext.wrap(raw);
 		if (slot.overlay != null) {
-			context.enableBlend();
 			context.push();
-			context.matrices().translate(0, 0/*, 200*/);
-			slot.overlay.drawable().draw(context.raw(), x + 1 + slot.overlay.xOff(), y + 1 + slot.overlay.yOff());
-			context.pop();
+			try {
+				slot.overlay.drawable().draw(context.raw(), slot.x + slot.overlay.xOff(), slot.y + slot.overlay.yOff());
+			} finally {
+				context.pop();
+			}
 		}
 		super.drawOverlay(context.raw(), mouseX, mouseY, delta);
 	}
@@ -115,30 +118,23 @@ public class JemiSlotWidget extends SlotWidget {
 				stack = js;
 			}
 		}
-		list.addAll(stack.getTooltip());
+		List<TooltipComponent> base = stack.getTooltip();
 		if (slot.richTooltipCallback != null) {
 			try {
 				JemiTooltipBuilder tooltipBuilder = new JemiTooltipBuilder();
+				tooltipBuilder.addSlotTitle(stack.getEmiStacks().getFirst().getName(),
+						base.isEmpty() ? null : base.getFirst());
 				slot.richTooltipCallback.onRichTooltip(slot, tooltipBuilder);
-				list.addAll(tooltipBuilder.tooltip);
-			} catch (Exception e) {
+				list.addAll(tooltipBuilder.toClientComponents());
+				if (base.size() > 1) {
+					list.addAll(base.subList(1, base.size()));
+				}
+				return;
+			} catch (RuntimeException | LinkageError e) {
 				EmiLog.error("Error initializing JEI TooltipBuilder", e);
 			}
-		}/* else if (slot.tooltipCallback != null) {
-			try {
-				List<Text> event = Lists.newArrayList();
-				List<Text> original = stack.getEmiStacks().get(0).getTooltipText();
-				Set<Text> toRemove = original.stream().collect(Collectors.toSet());
-				event.addAll(stack.getEmiStacks().get(0).getTooltipText());
-				slot.tooltipCallback.onTooltip(slot, event);
-				int index = Math.min(list.size(), 1);
-				if (!event.isEmpty()) {
-					list.addAll(index, event.stream().filter(t -> !toRemove.contains(t) && !JemiIngredientAcceptor.FLUID_END.matcher(t.getString()).find()).map(t -> TooltipComponent.of(t.asOrderedText())).toList());
-				}
-			} catch (Exception e) {
-				EmiLog.error("Error initializing JEI tooltip", e);
-			}
-		}*/ // TODO
+		}
+		list.addAll(base);
 	}
 
 	@Override
@@ -147,7 +143,7 @@ public class JemiSlotWidget extends SlotWidget {
 		if (getStack().isEmpty()) {
 			return List.of();
 		}
-		addTooltip(list, slot, getStack(), getRenderer());
+		addTooltip(list, slot, getStack(), getRenderer(slot));
 		addSlotTooltip(list);
 		return list;
 	}

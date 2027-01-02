@@ -1,6 +1,6 @@
 package dev.emi.emi.mixin;
 
-import com.google.common.collect.Ordering;
+import java.util.Collection;
 
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -8,15 +8,14 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import com.google.common.collect.Ordering;
 
 import dev.emi.emi.config.EffectLocation;
 import dev.emi.emi.config.EmiConfig;
 import dev.emi.emi.mixin.accessor.HandledScreenAccessor;
 import dev.emi.emi.platform.EmiAgnos;
-import dev.emi.emi.runtime.EmiDrawContext;
-
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gl.RenderPipelines;
@@ -29,123 +28,84 @@ import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffectUtil;
 import net.minecraft.text.Text;
 
-import java.util.Collection;
-import java.util.List;
-import java.util.Optional;
-
 @Mixin(StatusEffectsDisplay.class)
 public abstract class StatusEffectsDisplayMixin {
+	@Shadow @Final
+	private HandledScreen<?> parent;
+	@Shadow @Final
+	private MinecraftClient client;
 
-    @Shadow
-    @Final
-    private HandledScreen<?> parent;
+	@Shadow
+	private void drawStatusEffects(DrawContext draw, Collection<StatusEffectInstance> effects,
+			int x, int step, int mouseX, int mouseY, int width) {
+		throw new AssertionError();
+	}
 
-    @Shadow
-    @Final
-    private MinecraftClient client;
+	@Shadow
+	private Text getStatusEffectDescription(StatusEffectInstance effect) {
+		throw new AssertionError();
+	}
 
-    @Unique
-    private static final boolean emi$hasInventoryTabs = EmiAgnos.isModLoaded("inventorytabs");
+	@Shadow
+	private int drawStatusEffectBackgrounds(DrawContext draw, TextRenderer font, Text name, Text duration,
+			int x, int y, boolean ambient, int width) {
+		throw new AssertionError();
+	}
 
-    @Shadow
-    protected abstract int drawStatusEffectBackgrounds(DrawContext context, TextRenderer textRenderer, Text description,
-                                                       Text duration, int x, int y, boolean ambient, int width);
+	@Shadow
+	private void drawTexts(DrawContext draw, Text name, Text duration, TextRenderer font,
+			int x, int y, int width, int step, int mouseX, int mouseY) {
+		throw new AssertionError();
+	}
 
-    @Shadow
-    protected abstract Text getStatusEffectDescription(StatusEffectInstance statusEffect);
-
-    @Shadow
-    protected abstract void drawTexts(DrawContext context, Text description, Text duration, TextRenderer textRenderer,
-                                      int x, int y, int width, int height, int mouseX, int mouseY);
-
-    @Inject(at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/screen/ingame/StatusEffectsDisplay;drawStatusEffects(Lnet/minecraft/client/gui/DrawContext;Ljava/util/Collection;IIIII)V"),
-            method = "render", cancellable = true)
-    private void drawStatusEffects(DrawContext context, int mouseX, int mouseY, CallbackInfo ci) {
-        if (EmiConfig.effectLocation == EffectLocation.TOP) {
-            emi$drawCenteredEffects(context, mouseX, mouseY);
-            ci.cancel();
-        } else if (EmiConfig.effectLocation == EffectLocation.HIDDEN) {
-            ci.cancel();
-        }
-    }
-
-	@Unique
-    private void emi$drawCenteredEffects(DrawContext raw, int mouseX, int mouseY) {
-		EmiDrawContext context = EmiDrawContext.wrap(raw);
-		context.resetColor();
-		Collection<StatusEffectInstance> effects = Ordering.natural().sortedCopy(this.client.player.getStatusEffects());
-		int size = effects.size();
-		if (size == 0) {
+	@Inject(method = "render", at = @At("HEAD"), cancellable = true)
+	private void emi$positionEffects(DrawContext draw, int mouseX, int mouseY, CallbackInfo ci) {
+		EffectLocation location = EmiConfig.effectLocation;
+		if (location == EffectLocation.RIGHT) {
+			return;
+		}
+		ci.cancel();
+		if (location == EffectLocation.HIDDEN || client.player == null || client.world == null) {
+			return;
+		}
+		Collection<StatusEffectInstance> effects = client.player.getStatusEffects();
+		if (effects.isEmpty()) {
+			return;
+		}
+		HandledScreenAccessor bounds = (HandledScreenAccessor) parent;
+		if (location == EffectLocation.TOP) {
+			emi$drawRow(draw, bounds, effects, mouseX, mouseY);
 			return;
 		}
 
-        int screenX = ((HandledScreenAccessor) parent).getX();
-        int screenY = ((HandledScreenAccessor) parent).getY();
-        int backgroundWidth = ((HandledScreenAccessor) parent).getBackgroundWidth();
-
-		boolean wide = size == 1;
-
-		int y = screenY - 34;
-		if (parent instanceof CreativeInventoryScreen || emi$hasInventoryTabs) {
-			y -= 28;
-			if (parent instanceof CreativeInventoryScreen && EmiAgnos.isForge()) {
-				y -= 22;
-			}
-		}
-
-		int xOff = 34;
-		if (wide) {
-			xOff = 122;
-		} else if (size > 5) {
-			xOff = (backgroundWidth - 32) / (size - 1);
-		}
-
-		int width = (size - 1) * xOff + (wide ? 120 : 32);
-		int x = screenX + (backgroundWidth - width) / 2;
-		StatusEffectInstance hovered = null;
-
-        for (StatusEffectInstance inst : effects) {
-            int ew = wide ? 120 : 32;
-
-            TextRenderer textRenderer = this.parent.getTextRenderer();
-            Text description = this.getStatusEffectDescription(inst);
-            Text duration = StatusEffectUtil.getDurationText(inst, 1.0F, this.client.world.getTickManager()
-                    .getTickRate());
-            boolean isAmbient = inst.isAmbient();
-
-            int textWidth = this.drawStatusEffectBackgrounds(context.raw(), textRenderer, description, duration, x, y, isAmbient, ew);
-            raw.drawGuiTexture(RenderPipelines.GUI_TEXTURED, InGameHud.getEffectTexture(inst.getEffectType()), x + 7, y + 7, 18, 18);
-            if (wide) {
-                this.drawTexts(raw, description, duration, textRenderer, x, y, textWidth, 32, mouseX, mouseY);
-            }
-
-            if (mouseX >= x && mouseX < x + ew && mouseY >= y && mouseY < y + 32) {
-                hovered = inst;
-            }
-            x += xOff;
-        }
-
-		if (hovered != null && size > 1) {
-			List<Text> list = List.of(this.getStatusEffectDescription(hovered), StatusEffectUtil.getDurationText(hovered, 1.0f, client.world.getTickManager().getTickRate()));
-			context.raw().drawTooltip(client.textRenderer, list, Optional.empty(), mouseX, Math.max(mouseY, 16));
-		}
+		int width = location.compressed ? 32 : 120;
+		int x = location == EffectLocation.RIGHT_COMPRESSED
+			? bounds.getX() + bounds.getBackgroundWidth() + 2 : bounds.getX() - width - 2;
+		int step = effects.size() > 5 ? 132 / (effects.size() - 1) : 33;
+		drawStatusEffects(draw, effects, x, step, mouseX, mouseY, width);
 	}
 
-	@ModifyVariable(at = @At("HEAD"), method = "drawStatusEffects", ordinal = 4, argsOnly = true)
-	private int squishEffects(int original) {
-		return EmiConfig.effectLocation.compressed ? 32 : original;
+	@Unique
+	private void emi$drawRow(DrawContext draw, HandledScreenAccessor bounds,
+			Collection<StatusEffectInstance> effects, int mouseX, int mouseY) {
+		int y = bounds.getY() - 34;
+		boolean creative = parent instanceof CreativeInventoryScreen;
+		if (creative || EmiAgnos.isModLoaded("inventorytabs")) {
+			y -= creative && EmiAgnos.isForge() ? 50 : 28;
+		}
+		int count = effects.size();
+		int width = count == 1 ? 120 : 32;
+		int step = count == 1 ? 0 : Math.clamp((bounds.getBackgroundWidth() - width) / (count - 1), 1, 34);
+		int x = bounds.getX() + (bounds.getBackgroundWidth() - width - step * (count - 1)) / 2;
+		TextRenderer font = parent.getTextRenderer();
+		float tickRate = client.world.getTickManager().getTickRate();
+		for (StatusEffectInstance effect : Ordering.natural().sortedCopy(effects)) {
+			Text name = getStatusEffectDescription(effect);
+			Text duration = StatusEffectUtil.getDurationText(effect, 1.0f, tickRate);
+			int actualWidth = drawStatusEffectBackgrounds(draw, font, name, duration, x, y, effect.isAmbient(), width);
+			drawTexts(draw, name, duration, font, x, y, actualWidth, 32, mouseX, mouseY);
+			draw.drawGuiTexture(RenderPipelines.GUI_TEXTURED, InGameHud.getEffectTexture(effect.getEffectType()), x + 7, y + 7, 18, 18);
+			x += step;
+		}
 	}
-
-    @ModifyVariable(at = @At("HEAD"), method = "drawStatusEffects", ordinal = 0, argsOnly = true)
-	private int changeEffectSpace(int original) {
-        int screenX = ((HandledScreenAccessor) parent).getX();
-		return switch (EmiConfig.effectLocation) {
-			case RIGHT, RIGHT_COMPRESSED, HIDDEN -> original;
-			case TOP -> screenX;
-			case LEFT_COMPRESSED -> screenX - 2- 32;
-			case LEFT -> screenX - 2 - 120;
-		};
-	}
-
 }

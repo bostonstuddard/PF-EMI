@@ -1,6 +1,7 @@
 package dev.emi.emi.api.stack;
 
 import java.util.List;
+import java.util.Optional;
 
 import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.component.ComponentChanges;
@@ -37,8 +38,6 @@ public class ItemEmiStack extends EmiStack implements Batchable {
 
 	private final Item item;
 	private final ComponentChanges componentChanges;
-
-	private boolean unbatchable;
 
 	public ItemEmiStack(ItemStack stack) {
 		this(stack, stack.getCount());
@@ -81,7 +80,7 @@ public class ItemEmiStack extends EmiStack implements Batchable {
 	@Override
 	public <T> @Nullable T get(ComponentType<? extends T> type) {
 		// Check the changes first
-		var changedOpt = this.componentChanges.get(type);
+		Optional<? extends T> changedOpt = this.componentChanges.get(type);
 		//noinspection OptionalAssignedToNull
 		if(changedOpt != null) {
 			return changedOpt.orElse(null);
@@ -122,38 +121,23 @@ public class ItemEmiStack extends EmiStack implements Batchable {
 	
 	@Override
 	public boolean isSideLit() {
-        ItemRenderState state = new ItemRenderState(); // TODO
-        client.getItemModelManager().update(state, getItemStack(), ItemDisplayContext.GUI, client.world, null, 0);
+		ItemRenderState state = new ItemRenderState();
+		client.getItemModelManager().update(state, getItemStack(), ItemDisplayContext.GUI, client.world, null, 0);
 		return state.isSideLit();
 	}
-	
+
 	@Override
 	public boolean isUnbatchable() {
-		ItemStack stack = getItemStack();
-		return unbatchable || stack.hasGlint() || stack.isDamaged() || !EmiAgnos.canBatch(stack);
-        // || client.getItemRenderer().getModel(getItemStack(), null, null, 0).isBuiltin();
+		return true;
 	}
-	
+
 	@Override
 	public void setUnbatchable() {
-		this.unbatchable = true;
 	}
-	
+
 	@Override
 	public void renderForBatch(VertexConsumerProvider vcp, DrawContext draw, int x, int y, int z, float delta) {
-//		EmiDrawContext context = EmiDrawContext.wrap(draw);
-//		ItemStack stack = getItemStack();
-//		ItemRenderer ir = client.getItemRenderer();
-//		BakedModel model = ir.getModel(stack, null, null, 0);
-//		context.push();
-//		try {
-//			context.matrices().translate(x, y, 100.0f + z + (model.hasDepth() ? 50 : 0));
-//			context.matrices().translate(8.0, 8.0, 0.0);
-//			context.matrices().scale(16.0f, -16.0f, 16.0f);
-//			ir.renderItem(stack, ModelTransformationMode.GUI, false, context.matrices(), vcp, LightmapTextureManager.MAX_LIGHT_COORDINATE, OverlayTexture.DEFAULT_UV, model);
-//		} finally {
-//			context.pop();
-//		}
+		render(draw, x, y, delta, RENDER_ICON);
 	}
 
 	@Override
@@ -175,9 +159,6 @@ public class ItemEmiStack extends EmiStack implements Batchable {
 			if (!list.isEmpty() && list.get(0) instanceof OrderedTextTooltipComponent ottc) {
 				list.set(0, new EmiTextTooltipWrapper(this, ottc));
 			}
-			//String namespace = EmiPort.getItemRegistry().getId(stack.getItem()).getNamespace();
-			//String mod = EmiUtil.getModName(namespace);
-			//list.add(TooltipComponent.of(EmiLang.literal(mod, Formatting.BLUE, Formatting.ITALIC)));
 			list.addAll(super.getTooltip());
 		}
 		return list;

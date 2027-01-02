@@ -2,16 +2,18 @@ package dev.emi.emi;
 
 import java.io.InputStream;
 import java.util.Collection;
-import java.util.Objects;
 import java.util.Random;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
+import net.minecraft.block.entity.BannerPattern;
+import net.minecraft.client.gui.Element;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.ComponentChanges;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BannerPatternsComponent;
 import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.recipe.display.SlotDisplay;
+import net.minecraft.recipe.display.RecipeDisplay;
 import net.minecraft.recipe.display.SlotDisplayContexts;
 import net.minecraft.registry.RegistryKeys;
 import org.jetbrains.annotations.Nullable;
@@ -19,7 +21,6 @@ import org.jetbrains.annotations.Nullable;
 import dev.emi.emi.api.stack.Comparison;
 import dev.emi.emi.platform.EmiAgnos;
 import dev.emi.emi.registry.EmiRecipes;
-import dev.emi.emi.runtime.EmiLog;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.TallFlowerBlock;
@@ -48,13 +49,22 @@ import net.minecraft.text.Text;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
-import net.minecraft.world.World;
+import net.minecraft.util.context.ContextParameterMap;
 
 /**
  * Multiversion quarantine, to avoid excessive git pain
  */
 public final class EmiPort {
 	private static final net.minecraft.util.math.random.Random RANDOM = net.minecraft.util.math.random.Random.create();
+
+	public static MutableText copyText(net.minecraft.text.StringVisitable text) {
+		MutableText result = Text.empty();
+		text.visit((style, part) -> {
+			result.append(literal(part, style));
+			return java.util.Optional.empty();
+		}, Style.EMPTY);
+		return result;
+	}
 
 	public static MutableText literal(String s) {
 		return Text.literal(s);
@@ -105,7 +115,7 @@ public final class EmiPort {
 	}
 
 	public static BannerPatternsComponent addRandomBanner(BannerPatternsComponent patterns, Random random) {
-		var bannerRegistry = MinecraftClient.getInstance().world.getRegistryManager().getOrThrow(RegistryKeys.BANNER_PATTERN);
+		Registry<BannerPattern> bannerRegistry = MinecraftClient.getInstance().world.getRegistryManager().getOrThrow(RegistryKeys.BANNER_PATTERN);
 		return new BannerPatternsComponent.Builder().addAll(patterns).add(bannerRegistry.getEntry(random.nextInt(bannerRegistry.size())).get(),
 			DyeColor.values()[random.nextInt(DyeColor.values().length)]).build();
 	}
@@ -135,12 +145,12 @@ public final class EmiPort {
 		return (int) client.getWindow().getScaleFactor();
 	}
 
+	@Deprecated
 	public static void setPositionTexShader() {
-//		RenderSystem.setShader(GameRenderer::getPositionTexProgram);
 	}
 
+	@Deprecated
 	public static void setPositionColorTexShader() {
-//		RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
 	}
 
 	public static Registry<Item> getItemRegistry() {
@@ -169,30 +179,25 @@ public final class EmiPort {
 	}
 
 	public static ItemStack getOutput(Recipe<?> recipe) {
-        // TODO: review this
-        if (recipe.getDisplays().size() > 1) {
-            EmiLog.warn("Recipe " + recipe + " has more than one display, still not known how to handle this");
-            return ItemStack.EMPTY;
-        }
-
-        SlotDisplay slotDisplay = recipe.getDisplays().getFirst().result();
-        if (slotDisplay instanceof SlotDisplay.StackSlotDisplay(ItemStack stack)) {
-            return stack;
-        } else if (slotDisplay instanceof SlotDisplay.SmithingTrimSlotDisplay smithing) {
-            World world = MinecraftClient.getInstance().world;
-            return smithing.getFirst(SlotDisplayContexts.createParameters(Objects.requireNonNull(world)));
-        } else {
-            EmiLog.warn("Recipe " + recipe + " has an unsupported result slot display: " + slotDisplay.getClass()
-                    .getName() + ": " + slotDisplay);
-            return ItemStack.EMPTY;
-        }
+		ClientWorld world = MinecraftClient.getInstance().world;
+		if (world == null) {
+			return ItemStack.EMPTY;
+		}
+		ContextParameterMap context = SlotDisplayContexts.createParameters(world);
+		for (RecipeDisplay display : recipe.getDisplays()) {
+			ItemStack result = display.result().getFirst(context);
+			if (!result.isEmpty()) {
+				return result.copy();
+			}
+		}
+		return ItemStack.EMPTY;
 	}
 
 	public static void focus(TextFieldWidget widget, boolean focused) {
 		// Also ensure a current focus-element in the screen is cleared if it changes
 		MinecraftClient client = MinecraftClient.getInstance();
 		if (client != null && client.currentScreen != null) {
-			var currentFocus = client.currentScreen.getFocused();
+			Element currentFocus = client.currentScreen.getFocused();
 			if (!focused && currentFocus == widget || focused && currentFocus != widget) {
 				client.currentScreen.setFocused(null);
 			}

@@ -1,5 +1,10 @@
 package dev.emi.emi.jemi;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.jetbrains.annotations.Nullable;
+
 import com.google.common.collect.Lists;
 
 import dev.emi.emi.EmiPort;
@@ -22,23 +27,14 @@ import dev.emi.emi.jemi.widget.JemiSlotWidget;
 import dev.emi.emi.jemi.widget.JemiTankWidget;
 import dev.emi.emi.runtime.EmiDrawContext;
 import dev.emi.emi.runtime.EmiLog;
-import dev.emi.emi.screen.EmiScreenManager;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
-import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
-import mezz.jei.api.gui.drawable.IDrawable;
-import mezz.jei.api.gui.inputs.IJeiUserInput;
+import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.category.IRecipeCategory;
-import mezz.jei.library.focus.FocusGroup;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.tooltip.TooltipComponent;
-import net.minecraft.client.util.InputUtil;
 import net.minecraft.recipe.RecipeEntry;
 import net.minecraft.util.Identifier;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
-import java.util.Optional;
 
 public class JemiRecipe<T> implements EmiRecipe {
 	public List<EmiIngredient> inputs = Lists.newArrayList();
@@ -58,11 +54,7 @@ public class JemiRecipe<T> implements EmiRecipe {
 		if (this.originalId != null) {
 			this.id = EmiPort.id("jei", "/" + EmiUtil.subId(this.originalId));
 		}
-		JemiRecipeLayoutBuilder builder = new JemiRecipeLayoutBuilder();
-		category.setRecipe(builder, recipe, JemiPlugin.runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup());
-		for (JemiRecipeSlotBuilder jrsb : builder.slots) {
-			jrsb.acceptor.coerceStacks(jrsb.richTooltipCallback, jrsb.renderers);
-		}
+		JemiRecipeLayoutBuilder builder = createLayout();
 		for (JemiIngredientAcceptor acceptor : builder.ingredients) {
 			EmiIngredient stack = acceptor.build();
 			if (acceptor.role == RecipeIngredientRole.INPUT) {
@@ -123,34 +115,37 @@ public class JemiRecipe<T> implements EmiRecipe {
 		return allowTree && EmiRecipe.super.supportsRecipeTree();
 	}
 
+	JemiRecipeLayoutBuilder createLayout() {
+		JemiRecipeLayoutBuilder layout = new JemiRecipeLayoutBuilder();
+		category.setRecipe(layout, recipe, JemiPlugin.runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup());
+		for (JemiRecipeSlotBuilder slot : layout.slots) {
+			slot.acceptor.coerceStacks(slot.richTooltipCallback, slot.renderers);
+		}
+		return layout;
+	}
+
 	@Override
-	@SuppressWarnings("unchecked")
 	public void addWidgets(WidgetHolder widgets) {
-		Optional<IRecipeLayoutDrawable<T>> opt = JemiPlugin.runtime.getRecipeManager().createRecipeLayoutDrawable(category, recipe, FocusGroup.EMPTY);
-		JemiRecipeLayoutBuilder builder = new JemiRecipeLayoutBuilder();
-		category.setRecipe(builder, recipe, JemiPlugin.runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup());
-		for (JemiRecipeSlotBuilder jrsb : builder.slots) {
-//			jrsb.acceptor.coerceStacks(jrsb.tooltipCallback, jrsb.renderers);
-		}
-		if (opt.isPresent()) {
-			widgets.add(new JemiWidget(0, 0, getDisplayWidth(), getDisplayHeight(), opt.get()));
-			for (JemiRecipeSlotBuilder sb : builder.slots) {
-				JemiRecipeSlot slot = new JemiRecipeSlot(sb);
-				if (slot.tankInfo != null && !slot.getIngredients(JemiUtil.getFluidType()).toList().isEmpty()) {
-					widgets.add(new JemiTankWidget(slot, this));
-				} else {
-					widgets.add(new JemiSlotWidget(slot, this));
-				}
-			}
-		}
+		IFocusGroup focus = JemiPlugin.runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup();
+		Optional<IRecipeLayoutDrawable<T>> drawable = JemiPlugin.runtime.getRecipeManager().createRecipeLayoutDrawable(category, recipe, focus);
+		drawable.ifPresent(layout -> widgets.add(new JemiWidget(0, 0, getDisplayWidth(), getDisplayHeight(), layout)));
+
+		List<JemiRecipeSlot> slots = createLayout().slots.stream().map(JemiRecipeSlot::new).toList();
 		try {
-			JemiRecipeExtrasBuilder extras = new JemiRecipeExtrasBuilder(null);
-			category.createRecipeExtras(extras, recipe, JemiPlugin.runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup());
-			for (JemiWidgetBuilder b : extras.widgets) {
-				b.addWidgets(widgets);
+			JemiRecipeExtrasBuilder extras = new JemiRecipeExtrasBuilder(() -> List.copyOf(slots));
+			category.createRecipeExtras(extras, recipe, focus);
+			for (JemiWidgetBuilder builder : extras.widgets) {
+				builder.addWidgets(widgets);
 			}
-		} catch(Throwable t) {
-			EmiLog.error("Exception adding JEMI extras", t);
+		} catch (RuntimeException | LinkageError e) {
+			EmiLog.error("Could not add JEI extras for " + originalId, e);
+		}
+		for (JemiRecipeSlot slot : slots) {
+			if (slot.tankInfo != null && slot.getAllIngredients().anyMatch(i -> i.getType() == JemiUtil.getFluidType())) {
+				widgets.add(new JemiTankWidget(slot, this));
+			} else {
+				widgets.add(new JemiSlotWidget(slot, this));
+			}
 		}
 	}
 
@@ -176,33 +171,20 @@ public class JemiRecipe<T> implements EmiRecipe {
 		public void render(DrawContext draw, int mouseX, int mouseY, float delta) {
 			EmiDrawContext context = EmiDrawContext.wrap(draw);
 			context.push();
-//			context.matrices().translate(x, y, 0);
-			IDrawable background = category.getIcon(); // TODO: review this
-			if (background != null) {
-				background.draw(context.raw());
+			try {
+				context.matrices().translate(x, y);
+				category.draw(recipe, recipeLayoutDrawable.getRecipeSlotsView(), context.raw(), mouseX - x, mouseY - y);
+			} finally {
+				context.resetColor();
+				context.pop();
 			}
-			category.draw(recipe, recipeLayoutDrawable.getRecipeSlotsView(), context.raw(), mouseX, mouseY);
-			context.resetColor();
-			context.pop();
 		}
 
 		@Override
 		public List<TooltipComponent> getTooltip(int mouseX, int mouseY) {
 			JemiTooltipBuilder builder = new JemiTooltipBuilder();
-			category.getTooltip(builder, recipe, recipeLayoutDrawable.getRecipeSlotsView(), mouseX, mouseY);
-			return builder.tooltip;
-		}
-
-        // TODO: review this
-		@Override
-		public boolean mouseClicked(int mouseX, int mouseY, int button) {
-            return false;
-//			return category.handleInput(recipe, mouseX, mouseY, InputUtil.Type.MOUSE.createFromCode(button));
-		}
-
-		@Override
-		public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-			return false;//category.handleInput(recipe, EmiScreenManager.lastMouseX, EmiScreenManager.lastMouseY, InputUtil.fromKeyCode(keyCode, scanCode));
+			category.getTooltip(builder, recipe, recipeLayoutDrawable.getRecipeSlotsView(), mouseX - x, mouseY - y);
+			return builder.toClientComponents();
 		}
 	}
 }

@@ -6,27 +6,32 @@ import java.util.List;
 import com.google.common.collect.Lists;
 import com.mojang.datafixers.util.Either;
 
+import dev.emi.emi.EmiPort;
 import dev.emi.emi.runtime.EmiLog;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.runtime.IJeiKeyMapping;
-
 import net.minecraft.client.gui.tooltip.TooltipComponent;
 import net.minecraft.item.tooltip.TooltipData;
 import net.minecraft.text.StringVisitable;
 import net.minecraft.text.Text;
 
 public class JemiTooltipBuilder implements ITooltipBuilder {
-	public final List<TooltipComponent> tooltip = Lists.newArrayList();
-	public final List<Text> texts = Lists.newArrayList(); // TODO
+	private final List<Either<StringVisitable, TooltipData>> lines = Lists.newArrayList();
+	private Either<StringVisitable, TooltipData> titleLine;
+	private TooltipComponent renderedTitle;
+
+	// Slot callbacks expect an existing item name. Preserve EMI's rendered title
+	// (including its custom wrapper) unless a callback actually replaces it.
+	public void addSlotTitle(Text name, TooltipComponent title) {
+		titleLine = Either.left(name);
+		renderedTitle = title;
+		lines.add(titleLine);
+	}
 
 	@Override
 	public void add(StringVisitable component) {
-		// JEI allows non-text StringVisitable... Minecraft's methods don't easily
-		if (component instanceof Text text) {
-			tooltip.add(TooltipComponent.of(text.asOrderedText()));
-			texts.add(text);
-		}
+		lines.add(Either.left(component));
 	}
 
 	@Override
@@ -38,36 +43,62 @@ public class JemiTooltipBuilder implements ITooltipBuilder {
 
 	@Override
 	public void add(TooltipData data) {
-		try {
-			tooltip.add(TooltipComponent.of(data));
-		} catch (Exception e) {
-			EmiLog.error("Error converting TooltipComponent", e);
-		}
+		lines.add(Either.right(data));
 	}
 
-    @Override
-    public void addKeyUsageComponent(String s, IJeiKeyMapping iJeiKeyMapping) {
-
-    }
-
-    @Override
+	@Override
 	public void setIngredient(ITypedIngredient<?> typedIngredient) {
-		// EMI's methods bypass the vanilla tooltip render which accepts a stack, so this will do nothing
 	}
 
 	@Override
 	public void clear() {
-		// EMI does not support tooltip removeal, this will only clear the user's additions
+		lines.clear();
+		titleLine = null;
+		renderedTitle = null;
 	}
 
-    @Override
-    public void clearIngredient() {
+	@Override
+	public void clearIngredient() {
+	}
 
-    }
+	@Override
+	public void addKeyUsageComponent(String translationKey, IJeiKeyMapping keyMapping) {
+	}
 
-    @Override
-    public List<Either<StringVisitable, TooltipData>> getLines() {
-        return List.of();
-    }
+	private static Text asComponent(StringVisitable text) {
+		return text instanceof Text component ? component : EmiPort.copyText(text);
+	}
 
+	public List<TooltipComponent> toClientComponents() {
+		List<TooltipComponent> tooltip = Lists.newArrayList();
+		for (Either<StringVisitable, TooltipData> line : lines) {
+			if (line == titleLine && renderedTitle != null) {
+				tooltip.add(renderedTitle);
+				continue;
+			}
+			line.left().ifPresent(text -> tooltip.add(TooltipComponent.of(asComponent(text).asOrderedText())));
+			line.right().ifPresent(data -> {
+				try {
+					tooltip.add(TooltipComponent.of(data));
+				} catch (RuntimeException | LinkageError e) {
+					EmiLog.error("Error converting TooltipComponent", e);
+				}
+			});
+		}
+		return tooltip;
+	}
+
+	public List<Text> getTextLines() {
+		return lines.stream().flatMap(line -> line.left().stream()).map(JemiTooltipBuilder::asComponent).toList();
+	}
+
+	public void removeAll(List<Text> components) {
+		lines.removeIf(line -> line.left().filter(components::contains).isPresent());
+	}
+
+	@Override
+	public List<Either<StringVisitable, TooltipData>> getLines() {
+		// JEI callbacks may insert, replace, or remove entries directly.
+		return lines;
+	}
 }

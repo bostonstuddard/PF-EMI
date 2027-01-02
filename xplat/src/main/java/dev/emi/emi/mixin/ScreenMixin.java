@@ -13,17 +13,10 @@ import net.minecraft.client.gui.screen.ingame.HandledScreen;
 @Mixin(Screen.class)
 public class ScreenMixin {
 
-	@Inject(at = @At("RETURN"), method = "init(II)V")
-	private void init(int width, int height, CallbackInfo ci) {
-		if ((Object) this instanceof HandledScreen<?> hs && MinecraftClient.getInstance().currentScreen == hs) {
-			EmiScreenManager.addWidgets(hs);
-		}
-	}
-
-	@Inject(at = @At("RETURN"), method = "resize")
-	private void resize(int width, int height, CallbackInfo ci) {
-		if ((Object) this instanceof HandledScreen<?> hs && MinecraftClient.getInstance().currentScreen == hs) {
-			EmiScreenManager.addWidgets(hs);
+	@Inject(method = {"init(II)V", "resize(II)V"}, at = @At("RETURN"))
+	private void emi$addWidgets(int width, int height, CallbackInfo info) {
+		if ((Object) this instanceof HandledScreen<?> screen && MinecraftClient.getInstance().currentScreen == screen) {
+			EmiScreenManager.addWidgets(screen);
 		}
 	}
 }

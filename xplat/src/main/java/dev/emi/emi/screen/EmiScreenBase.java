@@ -7,7 +7,6 @@ import dev.emi.emi.mixin.accessor.HandledScreenAccessor;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.recipebook.RecipeBookProvider;
 import net.minecraft.screen.ScreenHandler;
 
 import java.util.ArrayList;
@@ -86,13 +85,7 @@ public class EmiScreenBase {
 			HandledScreenAccessor hsa = (HandledScreenAccessor) hs;
 			ScreenHandler sh = hs.getScreenHandler();
 			if (sh.slots != null && !sh.slots.isEmpty()) {
-				int extra = 0;
-				if (hs instanceof RecipeBookProvider provider) {
-//					if (provider.getRecipeBookWidget().isOpen()) {
-//						extra = 177;
-//					} TODO
-				}
-				Bounds bounds = new Bounds(hsa.getX() - extra, hsa.getY(), hsa.getBackgroundWidth() + extra, hsa.getBackgroundHeight());
+				Bounds bounds = new Bounds(hsa.getX(), hsa.getY(), hsa.getBackgroundWidth(), hsa.getBackgroundHeight());
 				return new EmiScreenBase(screen, bounds);
 			}
 		} else if (screen instanceof RecipeScreen rs) {

@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import com.google.common.collect.Lists;
-import com.mojang.blaze3d.systems.RenderSystem;
 
 import dev.emi.emi.EmiPort;
 import dev.emi.emi.EmiRenderHelper;
@@ -156,12 +155,10 @@ public class SlotWidget extends Widget {
 
 	@Override
 	public void render(DrawContext draw, int mouseX, int mouseY, float delta) {
-		EmiPort.setPositionTexShader();
 		EmiDrawContext context = EmiDrawContext.wrap(draw);
 		context.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 		drawBackground(draw, mouseX, mouseY, delta);
 		drawStack(draw, mouseX, mouseY, delta);
-		context.disableDepthTest();
 		drawOverlay(draw, mouseX, mouseY, delta);
 	}
 
@@ -198,7 +195,7 @@ public class SlotWidget extends Widget {
 		int xOff = (width - 16) / 2;
 		int yOff = (height - 16) / 2;
 		if (catalyst) {
-			EmiRender.renderCatalystIcon(getStack(), draw, x + xOff, y + yOff);
+			EmiRender.renderCatalystIcon(getStack(), draw, bounds.x() + xOff, bounds.y() + yOff);
 		}
 
 		if (shouldDrawSlotHighlight(mouseX, mouseY)) {

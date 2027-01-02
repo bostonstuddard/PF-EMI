@@ -76,12 +76,16 @@ public class JemiRecipeExtrasBuilder implements IRecipeExtrasBuilder {
 
 	@Override
 	public IScrollBoxWidget addScrollBoxWidget(int width, int height, int xPos, int yPos) {
-		return new JemiScrollBoxWidget(xPos, yPos, width, height);
+		JemiScrollBoxWidget box = new JemiScrollBoxWidget(xPos, yPos, width, height);
+		addEmi(new JemiWidgetBuilder(width, height, (self, holder) -> holder.add(box)));
+		return box;
 	}
 
 	@Override
 	public IScrollGridWidget addScrollGridWidget(List<IRecipeSlotDrawable> slots, int columns, int visibleRows) {
-		return new JemiScrollGridWidget(slots, 0, 0, columns, visibleRows);
+		JemiScrollGridWidget grid = new JemiScrollGridWidget(slots, 0, 0, columns, visibleRows);
+		addEmi(new JemiWidgetBuilder(grid.getWidth(), grid.getHeight(), (self, holder) -> holder.add(grid)));
+		return grid;
 	}
 
 	@Override
@@ -106,7 +110,9 @@ public class JemiRecipeExtrasBuilder implements IRecipeExtrasBuilder {
 
 	@Override
 	public ITextWidget addText(List<StringVisitable> text, int maxWidth, int maxHeight) {
-		return new JemiTextWidget(text, maxWidth, maxHeight);
+		JemiTextWidget label = new JemiTextWidget(text, maxWidth, maxHeight);
+		addEmi(new JemiWidgetBuilder(maxWidth, maxHeight, (self, holder) -> label.addTo(holder)));
+		return label;
 	}
 
 	private IPlaceable<?> addEmiTexture(EmiTexture texture) {

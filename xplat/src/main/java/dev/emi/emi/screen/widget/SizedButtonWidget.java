@@ -8,7 +8,6 @@ import java.util.function.Supplier;
 import dev.emi.emi.EmiPort;
 import dev.emi.emi.EmiRenderHelper;
 import dev.emi.emi.runtime.EmiDrawContext;
-
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.tooltip.TooltipComponent;
@@ -61,17 +60,20 @@ public class SizedButtonWidget extends ButtonWidget {
 		return v;
 	}
 
-    @Override
-    protected void drawIcon(DrawContext raw, int mouseX, int mouseY, float deltaTicks) {
+	protected void tintIcon(EmiDrawContext context, boolean hovered) {
+		context.resetColor();
+	}
+
+	@Override
+	protected void drawIcon(DrawContext raw, int mouseX, int mouseY, float deltaTicks) {
 		EmiDrawContext context = EmiDrawContext.wrap(raw);
-		context.enableDepthTest();
+		boolean hovered = isMouseOver(mouseX, mouseY);
+		tintIcon(context, hovered);
 		context.drawTexture(texture, this.x, this.y, getU(mouseX, mouseY), getV(mouseX, mouseY), this.width, this.height);
-		if (this.isMouseOver(mouseX, mouseY) && text != null && this.active) {
-			context.push();
-			context.disableDepthTest();
+		context.resetColor();
+		if (hovered && text != null && active) {
 			MinecraftClient client = MinecraftClient.getInstance();
 			EmiRenderHelper.drawTooltip(client.currentScreen, context, text.get().stream().map(EmiPort::ordered).map(TooltipComponent::of).toList(), mouseX, mouseY);
-			context.pop();
 		}
-    }
+	}
 }

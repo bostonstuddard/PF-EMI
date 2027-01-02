@@ -28,7 +28,6 @@ class ChessEmiStack extends EmiStack {
 	public void render(DrawContext raw, int x, int y, float delta, int flags) {
 		EmiDrawContext context = EmiDrawContext.wrap(raw);
 		ChessPiece piece = EmiChess.getBoard().get(position);
-		context.enableDepthTest();
 		EmiChess chess = EmiChess.get();
 		if (chess.pendingPromotion != -1) {
 			PieceType type = null;

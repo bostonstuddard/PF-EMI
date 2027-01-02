@@ -46,6 +46,7 @@ import net.minecraft.client.texture.Sprite;
 import net.minecraft.component.ComponentChanges;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.item.Item;
+import net.minecraft.item.FuelRegistry;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.PotionItem;
 import net.minecraft.potion.Potion;
@@ -131,7 +132,6 @@ public class EmiAgnosFabric extends EmiAgnos {
 		}
 		return list;
 	}
-
 
 	@Override
 	protected List<EmiPluginContainer> getPluginsAgnos() {
@@ -247,17 +247,15 @@ public class EmiAgnosFabric extends EmiAgnos {
 
 	@Override
 	protected boolean canBatchAgnos(ItemStack stack) {
-		return false;//ColorProviderRegistry.ITEM.get(stack.getItem()) == null; TODO
+		return false;
 	}
 
 	@Override
 	protected Map<Item, Integer> getFuelMapAgnos() {
 		Object2IntMap<Item> fuelMap = new Object2IntOpenHashMap<>();
-		for (Item item : EmiPort.getItemRegistry()) {
-			if (!MinecraftClient.getInstance().world.getFuelRegistry().getFuelItems().contains(item)) {
-				continue;
-			}
-			int time = MinecraftClient.getInstance().world.getFuelRegistry().getFuelTicks(item.getDefaultStack());
+		FuelRegistry fuels = MinecraftClient.getInstance().world.getFuelRegistry();
+		for (Item item : fuels.getFuelItems()) {
+			int time = fuels.getFuelTicks(item.getDefaultStack());
 			if (time > 0) {
 				fuelMap.put(item, time);
 			}
@@ -265,7 +263,7 @@ public class EmiAgnosFabric extends EmiAgnos {
 		return fuelMap;
 	}
 
-    @Override
+	@Override
 	protected ItemModel getBakedTagModelAgnos(Identifier id) {
 		return MinecraftClient.getInstance().getBakedModelManager().getItemModel(id);
 	}
@@ -275,30 +273,30 @@ public class EmiAgnosFabric extends EmiAgnos {
 		return true;
 	}
 
-    @Override
+	@Override
     protected <I extends RecipeInput, T extends Recipe<I>> Collection<RecipeEntry<T>> getAllRecipesOfTypeAgnos(RecipeManager recipeManager,
                                                                                      RecipeType<T> recipeType) {
         return recipeManager.getSynchronizedRecipes().getAllOfType(recipeType);
     }
 
-    @Override
+	@Override
     protected <I extends RecipeInput, T extends Recipe<I>> Stream<RecipeEntry<T>> getAllMatchesRecipeAgnos(
             RecipeManager recipeManager, RecipeType<T> recipeType, I input, World world) {
         return recipeManager.getSynchronizedRecipes().getAllMatches(recipeType, input, world);
     }
 
-    @Override
+	@Override
     protected <I extends RecipeInput, T extends Recipe<I>> Optional<RecipeEntry<T>> getFirstMatchRecipeAgnos(
             RecipeManager recipeManager, RecipeType<T> recipeType, I input, World world) {
         return recipeManager.getSynchronizedRecipes().getFirstMatch(recipeType, input, world);
     }
 
-    @Override
+	@Override
     protected Collection<RecipeEntry<?>> getAllRecipesAgnos(RecipeManager recipeManager) {
         return recipeManager.getSynchronizedRecipes().recipes();
     }
 
-    @Override
+	@Override
     protected RecipeEntry<?> getRecipeAgnos(RecipeManager recipeManager, Identifier id) {
         return recipeManager.getSynchronizedRecipes().get(RegistryKey.of(RegistryKeys.RECIPE, id));
     }
