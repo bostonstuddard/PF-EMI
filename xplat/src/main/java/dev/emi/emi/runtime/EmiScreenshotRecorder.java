@@ -4,19 +4,19 @@ import java.io.File;
 import java.util.function.Consumer;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+
 import dev.emi.emi.EmiPort;
 import dev.emi.emi.config.EmiConfig;
 import dev.emi.emi.mixin.accessor.GameRendererAccessor;
 import dev.emi.emi.mixin.accessor.MinecraftClientAccessor;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.render.GuiRenderer;
-import net.minecraft.client.gui.render.state.GuiRenderState;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.fog.FogRenderer;
 import net.minecraft.client.gl.SimpleFramebuffer;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.render.fog.FogRenderer;
 import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.util.ScreenshotRecorder;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
@@ -53,58 +53,43 @@ public class EmiScreenshotRecorder {
 	private static void saveScreenshotInner(String path, int width, int height, Consumer<DrawContext> renderer) {
 		MinecraftClient client = MinecraftClient.getInstance();
 
-		int scale;
-		if (EmiConfig.recipeScreenshotScale < 1) {
-			scale = EmiPort.getGuiScale(client);
-		} else {
-			scale = EmiConfig.recipeScreenshotScale;
-		}
-
-		Framebuffer previousFramebuffer = client.getFramebuffer();
-		Framebuffer framebuffer = new SimpleFramebuffer("emi_recipe_screenshot", width * scale, height * scale, true);
-		MinecraftClientAccessor accessor = (MinecraftClientAccessor) (Object) client;
-
-		// Flush anything queued for the normal window before redirecting GUI draws.
-		client.getBufferBuilders().getEntityVertexConsumers().draw();
-		accessor.emi$setFramebuffer(framebuffer);
-		if (framebuffer.getColorAttachment() != null && framebuffer.getDepthAttachment() != null) {
-			RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
-				framebuffer.getColorAttachment(), 0x00000000, framebuffer.getDepthAttachment(), 1.0);
-		}
-
-		GameRenderer gameRenderer = accessor.emi$getGameRenderer();
-		GameRendererAccessor gameRendererAccessor = (GameRendererAccessor) (Object) gameRenderer;
-		GuiRenderState guiState = gameRendererAccessor.emi$getGuiState();
-		GuiRenderer guiRenderer = gameRendererAccessor.emi$getGuiRenderer();
-
-		// GUI rendering became deferred in 1.21.6. Build an isolated frame in the
-		// vanilla GuiRenderState, then explicitly render it into our temporary framebuffer.
-		guiState.clear();
-		DrawContext context = new DrawContext(client, guiState, 0, 0);
-		context.getMatrices().scale(
-			client.getWindow().getScaledWidth() / (float) width,
-			client.getWindow().getScaledHeight() / (float) height
-		);
-
+		int scale = EmiConfig.recipeScreenshotScale > 0 ? EmiConfig.recipeScreenshotScale : EmiPort.getGuiScale(client);
+		Framebuffer framebuffer = new SimpleFramebuffer("EMI recipe", width * scale, height * scale, true);
 		try {
-			renderer.accept(context);
-			context.drawDeferredElements();
-			guiRenderer.render(gameRendererAccessor.emi$getFogRenderer().getFogBuffer(FogRenderer.FogType.NONE));
-			client.getBufferBuilders().getEntityVertexConsumers().draw();
-		} finally {
-			guiState.clear();
-			accessor.emi$setFramebuffer(previousFramebuffer);
+			renderTo(client, framebuffer, width, height, renderer);
+			ScreenshotRecorder.takeScreenshot(framebuffer, image -> {
+				framebuffer.delete();
+				writeScreenshot(client.runDirectory, path, image,
+					message -> client.execute(() -> client.inGameHud.getChatHud().addMessage(message)));
+			});
+		} catch (RuntimeException | Error failure) {
+			framebuffer.delete();
+			throw failure;
 		}
-
-		saveScreenshotInner(client.runDirectory, path, framebuffer,
-			message -> client.execute(() -> client.inGameHud.getChatHud().addMessage(message)));
 	}
 
-	private static void saveScreenshotInner(File gameDirectory, String suggestedPath, Framebuffer framebuffer, Consumer<Text> messageReceiver) {
-		net.minecraft.client.util.ScreenshotRecorder.takeScreenshot(framebuffer, nativeImage -> {
-			framebuffer.delete();
-			writeScreenshot(gameDirectory, suggestedPath, nativeImage, messageReceiver);
-		});
+	private static void renderTo(MinecraftClient client, Framebuffer target, int width, int height, Consumer<DrawContext> renderer) {
+		MinecraftClientAccessor accessor = (MinecraftClientAccessor) (Object) client;
+		GameRendererAccessor game = (GameRendererAccessor) (Object) accessor.emi$getGameRenderer();
+		GuiRenderState guiState = game.emi$getGuiState();
+		Framebuffer previous = client.getFramebuffer();
+		client.getBufferBuilders().getEntityVertexConsumers().draw();
+		RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
+			target.getColorAttachment(), 0, target.getDepthAttachment(), 1.0);
+		accessor.emi$setFramebuffer(target);
+		try {
+			guiState.clear();
+			DrawContext context = new DrawContext(client, guiState, 0, 0);
+			context.getMatrices().scale(client.getWindow().getScaledWidth() / (float) width,
+				client.getWindow().getScaledHeight() / (float) height);
+			renderer.accept(context);
+			context.drawDeferredElements();
+			game.emi$getGuiRenderer().render(game.emi$getFogRenderer().getFogBuffer(FogRenderer.FogType.NONE));
+			client.getBufferBuilders().getEntityVertexConsumers().draw();
+		} finally {
+			accessor.emi$setFramebuffer(previous);
+			guiState.clear();
+		}
 	}
 
 	private static void writeScreenshot(File gameDirectory, String suggestedPath, NativeImage nativeImage, Consumer<Text> messageReceiver) {
@@ -126,7 +111,7 @@ public class EmiScreenshotRecorder {
 				Text text = EmiPort.literal(filename,
 					Style.EMPTY.withUnderline(true).withClickEvent(new ClickEvent.OpenFile(file.getAbsolutePath())));
 				messageReceiver.accept(EmiPort.translatable("screenshot.success", text));
-			} catch (Throwable e) {
+			} catch (Exception e) {
 				EmiLog.error("Failed to write screenshot", e);
 				messageReceiver.accept(EmiPort.translatable("screenshot.failure", e.getMessage()));
 			} finally {

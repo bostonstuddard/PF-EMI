@@ -44,7 +44,6 @@ public class ButtonWidget extends Widget {
 		} else if (getBounds().contains(mouseX, mouseY)) {
 			v += this.height;
 		}
-		context.enableDepthTest();
 		dev.emi.emi.runtime.EmiDrawCompat.drawTexture(context, texture, this.x, this.y, this.u, v, this.width, this.height);
 	}
 

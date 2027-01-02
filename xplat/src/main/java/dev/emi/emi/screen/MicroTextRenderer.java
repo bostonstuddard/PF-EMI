@@ -2,8 +2,6 @@ package dev.emi.emi.screen;
 
 import java.util.List;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-
 import dev.emi.emi.EmiPort;
 import dev.emi.emi.config.EmiConfig;
 import dev.emi.emi.config.FluidUnit;
@@ -101,7 +99,6 @@ public class MicroTextRenderer {
 		float b = (((color & 0x000000FF) >>  0) & 0xFF) / 255f;
 		context.push();
 		context.matrices().translate(0, 0, 300);
-		context.disableBlend();
 		for (int i = 0; i < string.length(); i++) {
 			MicroChar c = MICRO_CHARS.get(string.charAt(i));
 			if (c == null) {
@@ -116,7 +113,6 @@ public class MicroTextRenderer {
 		}
 		context.pop();
 	}
-
 
 	private static String getConstrainedAmount(long amount, int constraint, List<UnitScale> scales) {
 		String astring = "" + amount;

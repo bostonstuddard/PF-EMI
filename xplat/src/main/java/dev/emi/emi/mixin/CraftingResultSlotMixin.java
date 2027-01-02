@@ -14,6 +14,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.RecipeInputInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.recipe.RecipeType;
+import net.minecraft.recipe.input.CraftingRecipeInput;
 import net.minecraft.screen.slot.CraftingResultSlot;
 import net.minecraft.world.World;
 
@@ -30,7 +31,7 @@ public class CraftingResultSlotMixin {
 		if (!world.isClient()) {
 			return;
 		}
-		var grid = input.createPositionedRecipeInput().input();
+		CraftingRecipeInput grid = input.createPositionedRecipeInput().input();
 		EmiAgnos.getFirstMatchRecipe(world.getRecipeManager(), RecipeType.CRAFTING, grid, world)
 			.map(entry -> EmiApi.getRecipeManager().getRecipe(entry.id().getValue()))
 			.ifPresent(EmiSidebars::craft);
