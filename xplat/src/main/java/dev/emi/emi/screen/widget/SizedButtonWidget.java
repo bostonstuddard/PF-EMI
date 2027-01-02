@@ -4,16 +4,16 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
+
+import dev.emi.emi.EmiPort;
+import dev.emi.emi.EmiRenderHelper;
+import dev.emi.emi.runtime.EmiDrawContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-
-import dev.emi.emi.EmiPort;
-import dev.emi.emi.EmiRenderHelper;
-import dev.emi.emi.runtime.EmiDrawContext;
 
 public class SizedButtonWidget extends Button {
 	private final BooleanSupplier isActive;
@@ -60,18 +60,21 @@ public class SizedButtonWidget extends Button {
 		}
 		return v;
 	}
-	
+
+	protected void tintIcon(EmiDrawContext context, boolean hovered) {
+		context.resetColor();
+	}
+
 	@Override
 	public void extractContents(GuiGraphicsExtractor raw, int mouseX, int mouseY, float delta) {
 		EmiDrawContext context = EmiDrawContext.wrap(raw);
-		context.enableDepthTest();
+		boolean hovered = isMouseOver(mouseX, mouseY);
+		tintIcon(context, hovered);
 		context.drawTexture(texture, this.x, this.y, getU(mouseX, mouseY), getV(mouseX, mouseY), this.width, this.height);
-		if (this.isMouseOver(mouseX, mouseY) && text != null && this.active) {
-			context.push();
-			context.disableDepthTest();
+		context.resetColor();
+		if (hovered && text != null && active) {
 			Minecraft client = Minecraft.getInstance();
 			EmiRenderHelper.drawTooltip(client.gui.screen(), context, text.get().stream().map(EmiPort::ordered).map(ClientTooltipComponent::create).toList(), mouseX, mouseY);
-			context.pop();
 		}
 	}
 }

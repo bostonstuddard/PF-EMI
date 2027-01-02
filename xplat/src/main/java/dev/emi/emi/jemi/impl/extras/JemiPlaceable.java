@@ -14,6 +14,7 @@ public class JemiPlaceable<T extends IPlaceable<T>> implements IPlaceable<T> {
 	}
 
 	@Override
+	@SuppressWarnings("unchecked")
 	public T setPosition(int xPos, int yPos) {
 		this.x = xPos;
 		this.y = yPos;
@@ -21,10 +22,10 @@ public class JemiPlaceable<T extends IPlaceable<T>> implements IPlaceable<T> {
 	}
 
 	@Override
-    public T setPosition(int areaX, int areaY, int areaWidth, int areaHeight,
-            HorizontalAlignment h, VerticalAlignment v) {
-        return setPosition(areaX + h.getXPos(areaWidth, width), areaY + v.getYPos(areaHeight, height));
-    }
+	public T setPosition(int areaX, int areaY, int areaWidth, int areaHeight,
+			HorizontalAlignment h, VerticalAlignment v) {
+		return setPosition(areaX + h.getXPos(areaWidth, width), areaY + v.getYPos(areaHeight, height));
+	}
 
 	@Override
 	public int getWidth() {

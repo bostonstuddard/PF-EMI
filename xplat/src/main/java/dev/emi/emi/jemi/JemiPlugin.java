@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -50,6 +49,7 @@ import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.helpers.IPlatformFluidHelper;
 import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.IIngredientTypeWithSubtypes;
 import mezz.jei.api.ingredients.ITypedIngredient;
@@ -62,7 +62,6 @@ import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.recipe.vanilla.IJeiIngredientInfoRecipe;
 import mezz.jei.api.registration.IModIngredientRegistration;
 import mezz.jei.api.registration.IRuntimeRegistration;
-import mezz.jei.api.registration.ISubtypeRegistration;
 import mezz.jei.api.runtime.IClickableIngredient;
 import mezz.jei.api.runtime.IIngredientManager;
 import mezz.jei.api.runtime.IJeiRuntime;
@@ -88,19 +87,10 @@ public class JemiPlugin implements IModPlugin, EmiPlugin {
 	private static final Map<EmiRecipeCategory, IRecipeCategory<?>> CATEGORY_MAP = Maps.newHashMap();
 	private static ISubtypeManager subtypeManager;
 	public static IJeiRuntime runtime;
-	public static BiPredicate<IIngredientTypeWithSubtypes<? extends Object, ? extends Object>, Object> hasSubtype = (a, b) -> true;
 
 	@Override
 	public Identifier getPluginUid() {
 		return EmiPort.id("emi:jemi");
-	}
-
-	public void registerItemSubtypes(ISubtypeRegistration registration) {
-		hasSubtype = (type, ingredient) -> {
-			@SuppressWarnings("unchecked")
-			IIngredientTypeWithSubtypes<Object, Object> castedType = (IIngredientTypeWithSubtypes<Object, Object>) type;
-			return subtypeManager.hasSubtypes(castedType, ingredient);
-		};
 	}
 
 	@Override
@@ -323,8 +313,6 @@ public class JemiPlugin implements IModPlugin, EmiPlugin {
 						EmiIngredient stack = acceptor.build();
 						if (acceptor.role == RecipeIngredientRole.INPUT) {
 							inputs.add(stack);
-						} else if (acceptor.role == RecipeIngredientRole.RENDER_ONLY) {
-							inputs.add(stack);
 						} else if (acceptor.role == RecipeIngredientRole.OUTPUT) {
 							outputs.addAll(stack.getEmiStacks());
 						}
@@ -341,7 +329,7 @@ public class JemiPlugin implements IModPlugin, EmiPlugin {
 								
 								@Override
 								public SlotWidget getInputWidget(int slot, int x, int y) {
-									if (slot <= inputs.size()) {
+									if (slot >= 0 && slot < inputs.size()) {
 										return new SlotWidget(inputs.get(slot), x, y);
 									} else {
 										return new SlotWidget(EmiStack.EMPTY, x, y);
@@ -364,8 +352,8 @@ public class JemiPlugin implements IModPlugin, EmiPlugin {
 						registry.addRecipe(replacement);
 					}
 				}
-			} catch (Throwable t) {
-				EmiLog.error("[JEMI] Exception thrown setting JEI crafting recipe", t);
+			} catch (RuntimeException | LinkageError e) {
+				EmiLog.error("Could not load JEI crafting recipe " + recipe.id(), e);
 			}
 		}
 		registry.removeRecipes(r -> r instanceof EmiCraftingRecipe && replaced.contains(r.getId()) && !replacements.contains(r));
@@ -477,57 +465,56 @@ public class JemiPlugin implements IModPlugin, EmiPlugin {
 		});
 	}
 
-	@SuppressWarnings({"unchecked"})
 	private void parseSubtypes(EmiRegistry registry) {
-		if (subtypeManager != null) {
-			IIngredientManager im = runtime.getIngredientManager();
-			List<IIngredientType<?>> types = Lists.newArrayList(im.getRegisteredIngredientTypes());
-			for (Item item : EmiPort.getItemRegistry()) {
-				if (hasSubtype.test(VanillaTypes.ITEM_STACK, item.getDefaultInstance())) {
-					registry.setDefaultComparison(item, Comparison.compareData(stack -> {
-						return subtypeManager.getSubtypeData(stack.getItemStack(), UidContext.Recipe);
-					}));
-				}
+		if (subtypeManager == null) {
+			return;
+		}
+		for (Item item : EmiPort.getItemRegistry()) {
+			if (subtypeManager.hasSubtypes(item.getDefaultInstance())) {
+				registry.setDefaultComparison(item, Comparison.compareData(stack ->
+					subtypeManager.getSubtypeData(stack.getItemStack(), UidContext.Recipe)));
 			}
-			for (Fluid fluid : EmiPort.getFluidRegistry()) {
-				IIngredientTypeWithSubtypes<Object, Object> type = (IIngredientTypeWithSubtypes<Object, Object>) JemiUtil.getFluidType();
-				if (hasSubtype.test(type, JemiUtil.getFluidHelper().create(fluid.builtInRegistryHolder(), 1000))) {
-					registry.setDefaultComparison(fluid, Comparison.compareData(stack -> {
-						ITypedIngredient<?> typed = JemiUtil.getTyped(stack).orElse(null);
-						if (typed != null) {
-							return subtypeManager.getSubtypeData(type, typed.getIngredient(), UidContext.Recipe);
+		}
+		registerFluidSubtypes(registry, JemiUtil.getFluidHelper());
+		IIngredientManager manager = runtime.getIngredientManager();
+		for (IIngredientType<?> type : manager.getRegisteredIngredientTypes()) {
+			if (type != VanillaTypes.ITEM_STACK && type != JemiUtil.getFluidType()
+					&& type instanceof IIngredientTypeWithSubtypes<?, ?> custom) {
+				registerSubtypes(registry, manager, custom);
+			}
+		}
+	}
+
+	private <T> void registerFluidSubtypes(EmiRegistry registry, IPlatformFluidHelper<T> helper) {
+		IIngredientTypeWithSubtypes<Fluid, T> type = helper.getFluidIngredientType();
+		for (Fluid fluid : EmiPort.getFluidRegistry()) {
+			if (subtypeManager.hasSubtypes(type, helper.create(fluid.builtInRegistryHolder(), helper.bucketVolume()))) {
+				registry.setDefaultComparison(fluid, Comparison.compareData(stack ->
+					JemiUtil.getTyped(stack).flatMap(typed -> typed.getIngredient(type))
+						.map(value -> subtypeManager.getSubtypeData(type, value, UidContext.Recipe)).orElse(null)));
+			}
+		}
+	}
+
+	private <T> void registerSubtypes(EmiRegistry registry, IIngredientManager manager, IIngredientTypeWithSubtypes<?, T> type) {
+		for (T ingredient : manager.getAllIngredients(type)) {
+			try {
+				if (subtypeManager.hasSubtypes(type, ingredient)) {
+					registry.setDefaultComparison(type.getBase(ingredient), Comparison.compareData(stack -> {
+						if (stack instanceof JemiStack<?> custom && custom.getJeiType() == type) {
+							return subtypeManager.getSubtypeData(type, type.getCastIngredient(custom.ingredient), UidContext.Recipe);
 						}
 						return null;
 					}));
 				}
-			}
-			for (IIngredientType<?> type : types) {
-				if (type == VanillaTypes.ITEM_STACK || type == JemiUtil.getFluidType()) {
-					continue;
-				}
-				if (type instanceof IIngredientTypeWithSubtypes iitws) {
-					List<Object> ings = Lists.newArrayList(im.getAllIngredients(type));
-					for (Object o : ings) {
-						try {
-							if (hasSubtype.test(iitws, o)) {
-								registry.setDefaultComparison(iitws.getBase(o), Comparison.compareData(stack -> {
-									if (stack instanceof JemiStack jemi) {
-										return subtypeManager.getSubtypeData(iitws, jemi.ingredient, UidContext.Recipe);
-									}
-									return null;
-								}));
-							}
-						} catch (Throwable t) {
-							EmiReloadLog.warn("Exception adding default comparison for JEI ingredient", t);
-						}
-					}
-				}
+			} catch (RuntimeException | LinkageError e) {
+				EmiReloadLog.warn("Could not register JEI subtype comparison for " + type.getUid(), e);
 			}
 		}
 	}
 
 	public static IRecipeCategory<?> getJeiCategory(EmiRecipeCategory emiCategory) {
-		return CATEGORY_MAP.getOrDefault(emiCategory, null);
+		return CATEGORY_MAP.get(emiCategory);
 	}
 
 	@SuppressWarnings({"unchecked", "rawtypes"})

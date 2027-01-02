@@ -1,21 +1,21 @@
 package dev.emi.emi.jemi.impl.extras;
 
 import java.util.List;
-import java.util.Collection;
 
+import dev.emi.emi.api.widget.WidgetHolder;
 import mezz.jei.api.gui.placement.HorizontalAlignment;
 import mezz.jei.api.gui.placement.VerticalAlignment;
 import mezz.jei.api.gui.widgets.ITextWidget;
-import mezz.jei.api.gui.widgets.IRecipeWidgetTooltipCallback;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.FormattedText;
+import net.minecraft.util.FormattedCharSequence;
 
-public class JemiTextWidget extends JemiPlaceable<ITextWidget> implements ITextWidget {
+public class JemiTextWidget extends JemiWidgetAdapters.Widget<ITextWidget> implements ITextWidget {
+	private Font font;
 	public int color = 0xffffffff;
 	public boolean shadow = true;
-	public int spacing = 0;
+	public int spacing;
 	public HorizontalAlignment horizontal = HorizontalAlignment.LEFT;
 	public VerticalAlignment vertical = VerticalAlignment.TOP;
 	public List<FormattedText> text;
@@ -26,8 +26,32 @@ public class JemiTextWidget extends JemiPlaceable<ITextWidget> implements ITextW
 	}
 
 	@Override
+	ITextWidget self() {
+		return this;
+	}
+
+	@Override
+	void addTo(WidgetHolder holder) {
+		Font renderer = font == null ? Minecraft.getInstance().font : font;
+		if (width <= 0 || height < renderer.lineHeight) {
+			return;
+		}
+		int step = Math.max(1, renderer.lineHeight + spacing);
+		int limit = 1 + (height - renderer.lineHeight) / step;
+		List<FormattedCharSequence> lines = text.stream().flatMap(line -> renderer.split(line, width).stream()).limit(limit).toList();
+		int top = vertical.getYPos(height, lines.size() * step - spacing);
+		holder.addDrawable(x, y, width, height, (graphics, mx, my, delta) -> {
+			for (int i = 0; i < lines.size(); i++) {
+				FormattedCharSequence line = lines.get(i);
+				int left = horizontal.getXPos(width, renderer.width(line));
+				graphics.text(renderer, line, left, top + i * step, color, shadow);
+			}
+		}).tooltip((mx, my) -> tooltip());
+	}
+
+	@Override
 	public ITextWidget setFont(Font font) {
-		// Unimplemented
+		this.font = font;
 		return this;
 	}
 
@@ -60,16 +84,4 @@ public class JemiTextWidget extends JemiPlaceable<ITextWidget> implements ITextW
 		this.vertical = verticalAlignment;
 		return this;
 	}
-	
-    @Override
-    public ITextWidget setTooltip(FormattedText tooltip) { return this; }
-
-    @Override
-    public ITextWidget setTooltip(Collection<? extends FormattedText> tooltip) { return this; }
-
-    @Override
-    public ITextWidget setTooltip(TooltipComponent tooltip) { return this; }
-
-    @Override
-    public ITextWidget setTooltip(IRecipeWidgetTooltipCallback tooltip) { return this; }
 }

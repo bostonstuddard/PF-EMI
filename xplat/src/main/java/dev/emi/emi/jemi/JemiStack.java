@@ -43,6 +43,10 @@ public class JemiStack<T> extends EmiStack {
 		}
 	}
 
+	IIngredientType<T> getJeiType() {
+		return type;
+	}
+
 	public String getJeiUid() {
 		return String.valueOf(helper.getUid(ingredient, UidContext.Ingredient));
 	}
@@ -60,7 +64,12 @@ public class JemiStack<T> extends EmiStack {
 
 	@Override
 	public JemiStack<T> copy() {
-		return new JemiStack<T>(type, helper, renderer, helper.copyIngredient(ingredient));
+		JemiStack<T> copy = new JemiStack<>(type, helper, renderer, helper.copyIngredient(ingredient));
+		copy.setAmount(getAmount());
+		copy.setChance(getChance());
+		copy.setRemainder(getRemainder().copy());
+		copy.comparison = comparison;
+		return copy;
 	}
 
 	@Override
@@ -94,7 +103,7 @@ public class JemiStack<T> extends EmiStack {
 		Minecraft client = Minecraft.getInstance();
 		JemiTooltipBuilder builder = new JemiTooltipBuilder();
 		renderer.getTooltip(builder, ingredient, client.options.advancedItemTooltips ? TooltipFlag.ADVANCED : TooltipFlag.NORMAL);
-		list.addAll(builder.tooltip);
+		list.addAll(builder.toClientComponents());
 
 		Identifier id = getId();
 		if (EmiConfig.appendModId && id != null) {

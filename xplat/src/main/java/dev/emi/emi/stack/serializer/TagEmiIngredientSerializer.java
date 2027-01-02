@@ -52,25 +52,27 @@ public class TagEmiIngredientSerializer implements EmiIngredientSerializer<TagEm
 
 	@Override
 	public JsonElement serialize(TagEmiIngredient stack) {
+		String registry = stack.key.registry().identifier().toString();
+		String id = stack.key.location().toString();
 		if (stack.getAmount() == 1 && stack.getChance() == 1) {
-			String type = switch(stack.key.registry().identifier().toString()) {
-				case "minecraft:item" -> "item";
-				case "minecraft:fluid" -> "fluid";
-				default -> null;
-			};
-			return new JsonPrimitive("#" + type + ":" + stack.key.location());
-		} else {
-			JsonObject json = new JsonObject();
-			json.addProperty("type", "tag");
-			json.addProperty("registry", stack.key.registry().identifier().toString());
-			json.addProperty("id", stack.key.location().toString());
-			if (stack.getAmount() != 1) {
-				json.addProperty("amount", stack.getAmount());
+			if (registry.equals("minecraft:item")) {
+				return new JsonPrimitive("#item:" + id);
 			}
-			if (stack.getChance() != 1) {
-				json.addProperty("chance", stack.getChance());
+			if (registry.equals("minecraft:fluid")) {
+				return new JsonPrimitive("#fluid:" + id);
 			}
-			return json;
 		}
+
+		JsonObject json = new JsonObject();
+		json.addProperty("type", getType());
+		json.addProperty("registry", registry);
+		json.addProperty("id", id);
+		if (stack.getAmount() != 1) {
+			json.addProperty("amount", stack.getAmount());
+		}
+		if (stack.getChance() != 1) {
+			json.addProperty("chance", stack.getChance());
+		}
+		return json;
 	}
 }
