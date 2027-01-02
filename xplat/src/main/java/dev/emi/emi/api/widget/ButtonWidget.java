@@ -2,8 +2,6 @@ package dev.emi.emi.api.widget;
 
 import java.util.function.BooleanSupplier;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-
 import dev.emi.emi.EmiRenderHelper;
 import dev.emi.emi.runtime.EmiDrawContext;
 import net.minecraft.client.MinecraftClient;
@@ -49,7 +47,6 @@ public class ButtonWidget extends Widget {
 		} else if (getBounds().contains(mouseX, mouseY)) {
 			v += this.height;
 		}
-		context.enableDepthTest();
 		dev.emi.emi.runtime.EmiDrawCompat.drawTexture(context, texture, this.x, this.y, this.u, v, this.width, this.height);
 	}
 
