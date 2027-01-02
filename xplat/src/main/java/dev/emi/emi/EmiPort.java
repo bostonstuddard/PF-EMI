@@ -6,10 +6,14 @@ import java.util.Random;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
+import net.minecraft.block.entity.BannerPattern;
+import net.minecraft.client.gui.Element;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.ComponentChanges;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BannerPatternsComponent;
 import net.minecraft.component.type.PotionContentsComponent;
+import net.minecraft.recipe.display.RecipeDisplay;
 import net.minecraft.registry.RegistryKeys;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,6 +47,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.context.ContextParameterMap;
 
 /**
  * Multiversion quarantine, to avoid excessive git pain
@@ -97,7 +102,7 @@ public final class EmiPort {
 	}
 
 	public static BannerPatternsComponent addRandomBanner(BannerPatternsComponent patterns, Random random) {
-		var bannerRegistry = MinecraftClient.getInstance().world.getRegistryManager().getOrThrow(RegistryKeys.BANNER_PATTERN);
+		Registry<BannerPattern> bannerRegistry = MinecraftClient.getInstance().world.getRegistryManager().getOrThrow(RegistryKeys.BANNER_PATTERN);
 		return new BannerPatternsComponent.Builder().addAll(patterns).add(bannerRegistry.getEntry(random.nextInt(bannerRegistry.size())).get(),
 			DyeColor.values()[random.nextInt(DyeColor.values().length)]).build();
 	}
@@ -114,14 +119,12 @@ public final class EmiPort {
 		return (int) client.getWindow().getScaleFactor();
 	}
 
+	@Deprecated
 	public static void setPositionTexShader() {
-		// 1.21.6 GUI rendering selects shaders through RenderLayer/RenderPipeline.
-		// Kept as a compatibility no-op for older EMI call sites.
 	}
 
+	@Deprecated
 	public static void setPositionColorTexShader() {
-		// 1.21.6 GUI rendering selects shaders through RenderLayer/RenderPipeline.
-		// Kept as a compatibility no-op for older EMI call sites.
 	}
 
 	public static Registry<Item> getItemRegistry() {
@@ -150,12 +153,12 @@ public final class EmiPort {
 	}
 
 	public static ItemStack getOutput(Recipe<?> recipe) {
-		var world = MinecraftClient.getInstance().world;
+		ClientWorld world = MinecraftClient.getInstance().world;
 		if (world == null) {
 			return ItemStack.EMPTY;
 		}
-		var context = SlotDisplayContexts.createParameters(world);
-		for (var display : recipe.getDisplays()) {
+		ContextParameterMap context = SlotDisplayContexts.createParameters(world);
+		for (RecipeDisplay display : recipe.getDisplays()) {
 			ItemStack result = display.result().getFirst(context);
 			if (!result.isEmpty()) {
 				return result.copy();
@@ -168,7 +171,7 @@ public final class EmiPort {
 		// Also ensure a current focus-element in the screen is cleared if it changes
 		MinecraftClient client = MinecraftClient.getInstance();
 		if (client != null && client.currentScreen != null) {
-			var currentFocus = client.currentScreen.getFocused();
+			Element currentFocus = client.currentScreen.getFocused();
 			if (!focused && currentFocus == widget || focused && currentFocus != widget) {
 				client.currentScreen.setFocused(null);
 			}
