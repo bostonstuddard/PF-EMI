@@ -4,15 +4,26 @@ import java.util.List;
 
 import com.google.common.collect.Lists;
 
+import dev.emi.emi.jemi.JemiPlugin;
 import mezz.jei.api.gui.builder.IIngredientAcceptor;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
 import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.recipe.category.IRecipeCategory;
 
 public class JemiRecipeLayoutBuilder implements IRecipeLayoutBuilder {
 	public final List<JemiIngredientAcceptor> ingredients = Lists.newArrayList();
 	public final List<JemiRecipeSlotBuilder> slots = Lists.newArrayList();
 	public boolean shapeless = false;
+
+	public static <T> JemiRecipeLayoutBuilder create(IRecipeCategory<T> category, T recipe) {
+		JemiRecipeLayoutBuilder layout = new JemiRecipeLayoutBuilder();
+		category.setRecipe(layout, recipe, JemiPlugin.runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup());
+		for (JemiRecipeSlotBuilder slot : layout.slots) {
+			slot.acceptor.coerceStacks(slot.richTooltipCallback, slot.renderers);
+		}
+		return layout;
+	}
 
 	@Override
 	public IRecipeSlotBuilder addSlot(RecipeIngredientRole role) {
@@ -50,5 +61,6 @@ public class JemiRecipeLayoutBuilder implements IRecipeLayoutBuilder {
 
 	@Override
 	public void createFocusLink(IIngredientAcceptor<?>... slots) {
+		// This layout indexes every variant with JEI's empty focus group.
 	}
 }

@@ -24,7 +24,6 @@ public class JemiRecipeExtrasBuilder implements IRecipeExtrasBuilder {
 	public List<IJeiInputHandler> inputHandlers = Lists.newArrayList();
 	public List<IJeiGuiEventListener> eventListeners = Lists.newArrayList();
 	public List<JemiWidgetBuilder> widgets = Lists.newArrayList();
-	public List<JemiScrollGridWidget> scrollGrids = Lists.newArrayList();
 
 	public JemiRecipeExtrasBuilder(IRecipeSlotDrawablesView slots) {
 		this.slots = slots;
@@ -77,13 +76,15 @@ public class JemiRecipeExtrasBuilder implements IRecipeExtrasBuilder {
 
 	@Override
 	public IScrollBoxWidget addScrollBoxWidget(int width, int height, int xPos, int yPos) {
-		return new JemiScrollBoxWidget(xPos, yPos, width, height);
+		JemiScrollBoxWidget box = new JemiScrollBoxWidget(xPos, yPos, width, height);
+		addEmi(new JemiWidgetBuilder(width, height, (self, holder) -> holder.add(box)));
+		return box;
 	}
 
 	@Override
 	public IScrollGridWidget addScrollGridWidget(List<IRecipeSlotDrawable> slots, int columns, int visibleRows) {
 		JemiScrollGridWidget grid = new JemiScrollGridWidget(slots, 0, 0, columns, visibleRows);
-		scrollGrids.add(grid);
+		addEmi(new JemiWidgetBuilder(grid.getWidth(), grid.getHeight(), (self, holder) -> holder.add(grid)));
 		return grid;
 	}
 
@@ -109,7 +110,9 @@ public class JemiRecipeExtrasBuilder implements IRecipeExtrasBuilder {
 
 	@Override
 	public ITextWidget addText(List<FormattedText> text, int maxWidth, int maxHeight) {
-		return new JemiTextWidget(text, maxWidth, maxHeight);
+		JemiTextWidget label = new JemiTextWidget(text, maxWidth, maxHeight);
+		addEmi(new JemiWidgetBuilder(maxWidth, maxHeight, (self, holder) -> label.addTo(holder)));
+		return label;
 	}
 
 	private IPlaceable<?> addEmiTexture(EmiTexture texture) {

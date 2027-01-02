@@ -34,24 +34,8 @@ repositories {
     maven { url = 'https://maven.blamejared.com/' }
 }
 
-// Compile the working 26.1.2 common sources directly, rather than reintroducing
-// legacy Yarn/Forge remapping or combining incompatible Gradle plugins.
 sourceSets.main.java {
     srcDir '../xplat/src/main/java'
-    exclude(
-        'dev/emi/emi/jemi/impl/JemiIngredientConsumer.java',
-        'dev/emi/emi/jemi/impl/JemiRecipeSlotDrawable.java',
-        'dev/emi/emi/mixin/StatusEffectsDisplayMixin.java',
-        'dev/emi/emi/mixin/accessor/BakedModelManagerAccessor.java',
-        'dev/emi/emi/mixin/accessor/DrawContextAccessor.java',
-        'dev/emi/emi/mixin/accessor/GameRendererAccessor.java',
-        'dev/emi/emi/mixin/accessor/ItemRendererAccessor.java',
-        'dev/emi/emi/mixin/accessor/MinecraftClientAccessor.java',
-        'dev/emi/emi/network/RecipeSyncS2CPacket.java',
-        'dev/emi/emi/recipe/EmiTransmuteRecipe.java',
-        'dev/emi/emi/registry/EmiSyncedRecipes.java',
-        'dev/emi/emi/runtime/EmiDrawCompat.java'
-    )
 }
 sourceSets.main.resources {
     srcDir '../xplat/src/main/resources'

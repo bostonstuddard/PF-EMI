@@ -11,6 +11,7 @@
     "accessor.CraftingResultSlotAccessor",
     "accessor.DecoratedPotRecipeAccessor",
     "accessor.GuiGraphicsAccessor",
+    "accessor.RenderTargetAccessor",
     "accessor.HandledScreenAccessor",
     "accessor.HoeItemAccessor",
     "accessor.ItemStackRenderStateAccessor",

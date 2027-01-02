@@ -8,11 +8,13 @@ import java.util.stream.Stream;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import dev.emi.emi.EmiRenderHelper;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.Bounds;
 import dev.emi.emi.api.widget.SlotWidget;
 import dev.emi.emi.jemi.JemiUtil;
+import dev.emi.emi.runtime.EmiDrawContext;
 import mezz.jei.api.gui.builder.IIngredientAcceptor;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -22,14 +24,16 @@ import mezz.jei.api.ingredients.IIngredientRenderer;
 import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.RecipeIngredientRole;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 
-@SuppressWarnings({"unchecked", "removal"})
+@SuppressWarnings("removal")
 public class JemiRecipeSlot implements IRecipeSlotDrawable {
 	public final RecipeIngredientRole role;
-	public final boolean large, defaultBackground;
+	public final boolean large, defaultBackground, catalyst;
 	public int x, y;
 	public final Optional<String> name;
 	public final IRecipeSlotRichTooltipCallback richTooltipCallback;
@@ -39,10 +43,13 @@ public class JemiRecipeSlot implements IRecipeSlotDrawable {
 	public final EmiIngredient stack;
 	public SlotWidget widget;
 	public int highlight = 0;
+	public boolean visible = true;
+	private JemiIngredientAcceptor overrides;
 
 	public JemiRecipeSlot(JemiRecipeSlotBuilder builder) {
 		this.role = builder.acceptor.role;
 		this.large = builder.large;
+		this.catalyst = builder.acceptor.catalyst;
 		this.defaultBackground = builder.defaultBackground;
 		this.x = builder.x;
 		this.y = builder.y;
@@ -58,6 +65,7 @@ public class JemiRecipeSlot implements IRecipeSlotDrawable {
 	public JemiRecipeSlot(RecipeIngredientRole role, EmiStack stack) {
 		this.role = role;
 		this.large = false;
+		this.catalyst = false;
 		this.defaultBackground = false;
 		this.x = 0;
 		this.y = 0;
@@ -72,7 +80,7 @@ public class JemiRecipeSlot implements IRecipeSlotDrawable {
 
 	@Override
 	public <T> Stream<T> getIngredients(IIngredientType<T> ingredientType) {
-		return (Stream<T>) getAllIngredients().filter(t -> t.getType() == ingredientType).map(t -> t.getIngredient());
+		return getAllIngredients().flatMap(ingredient -> ingredient.getIngredient(ingredientType).stream());
 	}
 
 	@Override
@@ -82,7 +90,7 @@ public class JemiRecipeSlot implements IRecipeSlotDrawable {
 
 	@Override
 	public Stream<ITypedIngredient<?>> getAllIngredients() {
-		return stack.getEmiStacks().stream().map(JemiUtil::getTyped).filter(Optional::isPresent).map(Optional::get);
+		return stack.getEmiStacks().stream().map(JemiUtil::getTyped).flatMap(Optional::stream);
 	}
 
 	@Override
@@ -92,16 +100,12 @@ public class JemiRecipeSlot implements IRecipeSlotDrawable {
 
 	@Override
 	public <T> Optional<T> getDisplayedIngredient(IIngredientType<T> ingredientType) {
-		Optional<ITypedIngredient<?>> ing = getDisplayedIngredient();
-		if (ing.isPresent() && ing.get().getType() == ingredientType) {
-			return (Optional<T>) Optional.of(ing.get().getIngredient());
-		}
-		return Optional.empty();
+		return getDisplayedIngredient().flatMap(ingredient -> ingredient.getIngredient(ingredientType));
 	}
 
 	@Override
 	public Optional<ITypedIngredient<?>> getDisplayedIngredient() {
-		return JemiUtil.getTyped(stack.getEmiStacks().get(0));
+		return getDisplayStack().getEmiStacks().stream().findFirst().flatMap(JemiUtil::getTyped);
 	}
 
 	@Override
@@ -127,64 +131,93 @@ public class JemiRecipeSlot implements IRecipeSlotDrawable {
 
 	@Override
 	public Rect2i getAreaIncludingBackground() {
-		int size = large ? 26 : 18;
-		return new Rect2i(x - 1, y - 1, size, size);
+		if (!visible) {
+			return new Rect2i(0, 0, 0, 0);
+		}
+		if (widget != null) {
+			Bounds bounds = widget.getBounds();
+			return new Rect2i(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+		}
+		int border = large && tankInfo == null ? 5 : 1;
+		int width = tankInfo == null ? 16 : tankInfo.width();
+		int height = tankInfo == null ? 16 : tankInfo.height();
+		return new Rect2i(x - border, y - border, width + 2 * border, height + 2 * border);
 	}
 
 	@Override
 	public boolean isMouseOver(double mouseX, double mouseY) {
-		if (widget != null) {
-			Bounds b = widget.getBounds();
-			return mouseX >= b.x() && mouseX < b.x() + b.width()
-				&& mouseY >= b.y() && mouseY < b.y() + b.height();
-		}
-		return false;
+		Rect2i area = getAreaIncludingBackground();
+		return mouseX >= area.getX() && mouseX < area.getX() + area.getWidth()
+			&& mouseY >= area.getY() && mouseY < area.getY() + area.getHeight();
 	}
 
 	@Override
 	public void draw(GuiGraphicsExtractor raw) {
-		// EMI renders slot contents via JemiSlotWidget; nothing to do here.
+		if (visible && widget != null) {
+			widget.extractRenderState(raw, -1, -1, 0);
+		}
 	}
 
 	@Override
 	public void draw(GuiGraphicsExtractor raw, boolean highlight) {
-		// EMI renders slot contents via JemiSlotWidget; nothing to do here.
+		draw(raw);
+		if (highlight) {
+			drawHoverOverlays(raw);
+		}
 	}
 
 	@Override
 	public void drawHoverOverlays(GuiGraphicsExtractor raw) {
-		// No-op
+		if (visible && widget != null) {
+			widget.drawSlotHighlight(raw, widget.getBounds());
+		}
 	}
 
 	@Override
 	public List<Component> getTooltip() {
-		return List.of();
+		JemiTooltipBuilder tooltip = new JemiTooltipBuilder();
+		getTooltip(tooltip);
+		return tooltip.getTextLines();
 	}
 
 	@Override
-	public void getTooltip(ITooltipBuilder tooltipBuilder) {
-		// No-op; EMI handles tooltips via JemiSlotWidget.
+	public void getTooltip(ITooltipBuilder tooltip) {
+		List<EmiStack> stacks = getDisplayStack().getEmiStacks();
+		if (!stacks.isEmpty()) {
+			tooltip.add(stacks.getFirst().getName());
+			if (richTooltipCallback != null) {
+				richTooltipCallback.onRichTooltip(this, tooltip);
+			}
+		}
 	}
 
 	@Override
 	public void drawTooltip(GuiGraphicsExtractor raw, int mouseX, int mouseY) {
-		// No-op
+		Screen screen = Minecraft.getInstance().screen;
+		if (visible && screen != null && widget != null) {
+			EmiRenderHelper.drawTooltip(screen, EmiDrawContext.wrap(raw), widget.getTooltip(mouseX, mouseY), mouseX, mouseY);
+		}
 	}
 
 	@Override
 	public IIngredientAcceptor<?> createDisplayOverrides() {
-		return new JemiIngredientAcceptor(role);
+		overrides = new JemiIngredientAcceptor(role);
+		return overrides;
 	}
 
 	@Override
 	public void clearDisplayOverrides() {
-		// No-op
+		overrides = null;
 	}
 
-	public static record OffsetDrawable(IDrawable drawable, int xOff, int yOff){
+	public EmiIngredient getDisplayStack() {
+		return overrides == null || overrides.stacks.isEmpty() ? stack : overrides.build();
 	}
 
-	public static record IngredientRenderer<T>(IIngredientType<T> type, IIngredientRenderer<T> renderer){
+	public static record OffsetDrawable(IDrawable drawable, int xOff, int yOff) {
+	}
+
+	public static record IngredientRenderer<T>(IIngredientType<T> type, IIngredientRenderer<T> renderer) {
 	}
 
 	public static record TankInfo(int width, int height, long capacity, boolean showCapacity) {

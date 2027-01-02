@@ -3,65 +3,73 @@ package dev.emi.emi.jemi.impl.extras;
 import java.util.List;
 import java.util.Optional;
 
+import dev.emi.emi.api.render.EmiTexture;
+import dev.emi.emi.api.widget.Bounds;
+import dev.emi.emi.jemi.impl.JemiRecipeSlot;
+import dev.emi.emi.widget.RecipeScrollWidget;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import mezz.jei.api.gui.ingredient.IRecipeSlotDrawable;
 import mezz.jei.api.gui.inputs.RecipeSlotUnderMouse;
 import mezz.jei.api.gui.widgets.IScrollGridWidget;
 import net.minecraft.client.gui.navigation.ScreenPosition;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 
-/**
- * EMI-side stand-in for JEI's {@code ScrollGridRecipeWidget}.
- *
- * <p>JEI's scroll grid owns a list of output {@link IRecipeSlotDrawable}s and
- * arranges them into a {@code columns} wide grid, repositioning each slot via
- * {@link IRecipeSlotDrawable#setPosition}. EMI renders slot contents through
- * {@link dev.emi.emi.jemi.widget.JemiSlotWidget}, which reads the slot's
- * {@code x}/{@code y} at construction time, so this widget repositions the
- * shared slot objects here (before the slot widgets are built) and leaves the
- * actual cell-background drawing to a companion EMI widget added by
- * {@link dev.emi.emi.jemi.JemiRecipe}.
- */
-public class JemiScrollGridWidget implements IScrollGridWidget {
-	private static final int SLOT_SIZE = 18;
-	public static final int SCROLL_BAR_WIDTH = 18;
-	public List<IRecipeSlotDrawable> slots;
-	public int x, y;
-	public int gridWidth, gridHeight;
-	public int width, height;
+public class JemiScrollGridWidget extends RecipeScrollWidget implements IScrollGridWidget {
+	private static final int CELL = 18;
+	public static final int SCROLL_BAR_WIDTH = BAR_WIDTH;
+	private final int columns, rows;
+	private List<IRecipeSlotDrawable> slots;
+	private int x, y;
 
-	public JemiScrollGridWidget(List<IRecipeSlotDrawable> slots, int x, int y, int gridWidth, int gridHeight) {
-		this.slots = slots;
-		this.x = x;
-		this.y = y;
-		this.gridWidth = gridWidth;
-		this.gridHeight = gridHeight;
-		this.width = gridWidth * SLOT_SIZE + SCROLL_BAR_WIDTH;
-		this.height = gridHeight * SLOT_SIZE;
-		layoutSlots();
+	public JemiScrollGridWidget(List<IRecipeSlotDrawable> slots, int x, int y, int columns, int rows) {
+		this.columns = Math.max(1, columns);
+		this.rows = Math.max(1, rows);
+		this.slots = slots == null ? List.of() : slots;
+		setPosition(x, y);
 	}
 
-	/**
-	 * Reposition every managed slot into its grid cell. Mirrors JEI's
-	 * {@code ScrollGridRecipeWidget.drawContents}, which calls
-	 * {@code slot.setPosition(x + 1, y + 1)} per cell so the slot content sits
-	 * one pixel inside the 18x18 cell background.
-	 */
-	private void layoutSlots() {
-		if (slots == null) {
-			return;
-		}
-		for (int i = 0; i < slots.size(); i++) {
-			int col = i % gridWidth;
-			int row = i / gridWidth;
-			int cellX = x + col * SLOT_SIZE;
-			int cellY = y + row * SLOT_SIZE;
-			slots.get(i).setPosition(cellX + 1, cellY + 1);
+	private int cellX(int index) {
+		return x + index % columns * CELL;
+	}
+
+	private int cellY(int index) {
+		return y + (index / columns - offset) * CELL;
+	}
+
+	@Override
+	public Bounds getBounds() {
+		return new Bounds(x, y, getWidth(), getHeight());
+	}
+
+	@Override
+	protected int maxOffset() {
+		return Math.max(0, getOccupiedRows() - rows);
+	}
+
+	@Override
+	protected int contentWidth() {
+		return columns * CELL;
+	}
+
+	@Override
+	protected void drawContents(GuiGraphicsExtractor draw, float delta) {
+		int end = Math.min(slots.size(), (offset + rows) * columns);
+		for (int i = offset * columns; i < end; i++) {
+			EmiTexture.SLOT.render(draw, cellX(i), cellY(i), delta);
 		}
 	}
 
 	@Override
 	public Optional<RecipeSlotUnderMouse> getSlotUnderMouse(double mouseX, double mouseY) {
-		// Unimplemented
+		if (mouseX < x || mouseX >= x + contentWidth() || mouseY < y || mouseY >= y + getHeight()) {
+			return Optional.empty();
+		}
+		int column = (int) (mouseX - x) / CELL;
+		int row = offset + (int) (mouseY - y) / CELL;
+		int index = row * columns + column;
+		if (index < slots.size() && slots.get(index).isMouseOver(mouseX, mouseY)) {
+			return Optional.of(new RecipeSlotUnderMouse(slots.get(index), 0, 0));
+		}
 		return Optional.empty();
 	}
 
@@ -71,23 +79,32 @@ public class JemiScrollGridWidget implements IScrollGridWidget {
 	}
 
 	@Override
-	public IScrollGridWidget setPosition(int xPos, int yPos) {
-		this.x = xPos;
-		this.y = yPos;
-		// Re-layout now that the grid origin moved, so slot coordinates track
-		// the new position before JemiSlotWidgets read them.
-		layoutSlots();
+	public IScrollGridWidget setPosition(int x, int y) {
+		this.x = x;
+		this.y = y;
+		moved();
 		return this;
 	}
 
 	@Override
+	protected void moved() {
+		for (int i = 0; i < slots.size(); i++) {
+			IRecipeSlotDrawable slot = slots.get(i);
+			slot.setPosition(cellX(i) + 1, cellY(i) + 1);
+			if (slot instanceof JemiRecipeSlot emi) {
+				emi.visible = i / columns >= offset && i / columns < offset + rows;
+			}
+		}
+	}
+
+	@Override
 	public int getWidth() {
-		return width;
+		return columns * CELL + SCROLL_BAR_WIDTH;
 	}
 
 	@Override
 	public int getHeight() {
-		return height;
+		return rows * CELL;
 	}
 
 	@Override
@@ -95,11 +112,7 @@ public class JemiScrollGridWidget implements IScrollGridWidget {
 		return new ScreenRectangle(getPosition(), getWidth(), getHeight());
 	}
 
-	/** Number of rows actually occupied by the managed slots. */
 	public int getOccupiedRows() {
-		if (slots == null || slots.isEmpty() || gridWidth <= 0) {
-			return 0;
-		}
-		return (slots.size() + gridWidth - 1) / gridWidth;
+		return Math.ceilDiv(slots.size(), columns);
 	}
 }

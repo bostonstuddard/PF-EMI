@@ -201,7 +201,11 @@ public class JemiRecipeSlotBuilder implements IRecipeSlotBuilder {
 
 	@Override
 	public IRecipeSlotBuilder addRichTooltipCallback(IRecipeSlotRichTooltipCallback tooltipCallback) {
-		richTooltipCallback = tooltipCallback;
+		IRecipeSlotRichTooltipCallback previous = richTooltipCallback;
+		richTooltipCallback = previous == null ? tooltipCallback : (slot, tooltip) -> {
+			previous.onRichTooltip(slot, tooltip);
+			tooltipCallback.onRichTooltip(slot, tooltip);
+		};
 		return this;
 	}
 
@@ -221,11 +225,17 @@ public class JemiRecipeSlotBuilder implements IRecipeSlotBuilder {
 
 	@Override
 	public int getWidth() {
+		if (tankInfo != null) {
+			return tankInfo.width() + 2;
+		}
 		return large ? 26 : 18;
 	}
 
 	@Override
 	public int getHeight() {
+		if (tankInfo != null) {
+			return tankInfo.height() + 2;
+		}
 		return large ? 26 : 18;
 	}
 

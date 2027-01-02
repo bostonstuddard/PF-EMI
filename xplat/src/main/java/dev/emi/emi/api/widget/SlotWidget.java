@@ -159,7 +159,6 @@ public class SlotWidget extends Widget {
 		context.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 		drawBackground(draw, mouseX, mouseY, delta);
 		drawStack(draw, mouseX, mouseY, delta);
-		context.disableDepthTest();
 		drawOverlay(draw, mouseX, mouseY, delta);
 	}
 
@@ -196,7 +195,7 @@ public class SlotWidget extends Widget {
 		int xOff = (width - 16) / 2;
 		int yOff = (height - 16) / 2;
 		if (catalyst) {
-			EmiRender.renderCatalystIcon(getStack(), draw, x + xOff, y + yOff);
+			EmiRender.renderCatalystIcon(getStack(), draw, bounds.x() + xOff, bounds.y() + yOff);
 		}
 
 		if (shouldDrawSlotHighlight(mouseX, mouseY)) {
