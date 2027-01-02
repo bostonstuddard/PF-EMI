@@ -605,19 +605,30 @@ public class EmiScreenManager {
 		EmiScreenBase base = EmiScreenBase.getCurrent();
 		if (!base.isEmpty()) {
 			EmiProfiler.push("sidebar");
-			for (SidebarPanel panel : panels) {
-				panel.drawBackground(context, mouseX, mouseY, delta);
+			try {
+				for (SidebarPanel panel : panels) {
+					panel.drawBackground(context, mouseX, mouseY, delta);
+				}
+			} finally {
+				EmiProfiler.pop();
 			}
 		}
 	}
 
 	public static void render(EmiDrawContext context, int mouseX, int mouseY, float delta) {
 		EmiProfiler.push("emi");
+		try {
+			renderScreen(context, mouseX, mouseY, delta);
+		} finally {
+			EmiProfiler.pop();
+		}
+	}
+
+	private static void renderScreen(EmiDrawContext context, int mouseX, int mouseY, float delta) {
 		updateMouse(mouseX, mouseY);
 		recalculate();
 		EmiScreenBase base = EmiScreenBase.getCurrent();
 		if (base.isEmpty()) {
-			EmiProfiler.pop();
 			return;
 		}
 		boolean visible = !isDisabled();
@@ -642,9 +653,7 @@ public class EmiScreenManager {
 						context.drawTextWithShadow(EmiPort.translatable("emi.reloading.worry"), reloadInfoX, screenHeight - 36);
 					}
 				}
-			} else {
 			}
-			EmiProfiler.pop();
 			lastHoveredCraftable = null;
 			return;
 		} else if (EmiRecipes.activeWorker != null) {
@@ -654,19 +663,19 @@ public class EmiScreenManager {
 			renderDevMode(context, mouseX, mouseY, delta, base);
 		}
 		EmiProfiler.push("sidebars");
-		for (SidebarPanel panel : panels) {
-			panel.render(context, mouseX, mouseY, delta);
+		try {
+			for (SidebarPanel panel : panels) {
+				panel.render(context, mouseX, mouseY, delta);
+			}
+			renderLastHoveredCraftable(context, mouseX, mouseY, delta, base);
+		} finally {
+			EmiProfiler.pop();
 		}
-
-		renderLastHoveredCraftable(context, mouseX, mouseY, delta, base);
-
-		EmiProfiler.pop();
 
 		renderExclusionAreas(context, mouseX, mouseY, delta, base);
 
 		EmiProfiler.swap("slots");
 		renderSlotOverlays(context, mouseX, mouseY, delta, base);
-		EmiProfiler.pop();
 
 		context.disableDepthTest();
 	}
@@ -762,7 +771,7 @@ public class EmiScreenManager {
 				}
 			}
 			if (cursor.isEmpty() && draggedStack.isEmpty()) {
-				EmiProfiler.swap("hover");
+				EmiProfiler.push("hover");
 				try {
 					EmiIngredient hov = EmiStack.EMPTY;
 					SidebarType sidebar = SidebarType.NONE;
