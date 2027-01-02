@@ -1,16 +1,17 @@
 package dev.emi.emi.runtime;
 
-/**
- * EMI profiling hooks. Minecraft 1.21.2 no longer exposes the client profiler
- * through MinecraftClient, so these hooks intentionally become no-ops on this port.
- */
+import net.minecraft.util.profiler.Profilers;
+
 public class EmiProfiler {
 	public static void push(String name) {
+		Profilers.get().push(name);
 	}
 
 	public static void pop() {
+		Profilers.get().pop();
 	}
 
 	public static void swap(String name) {
+		Profilers.get().swap(name);
 	}
 }
