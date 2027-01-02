@@ -1,16 +1,14 @@
 package dev.emi.emi.widget;
 
 import java.util.List;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.state.gui.GuiRenderState;
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.resources.Identifier;
+
 import dev.emi.emi.EmiPort;
 import dev.emi.emi.EmiRenderHelper;
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.runtime.EmiDrawContext;
 import dev.emi.emi.runtime.EmiScreenshotRecorder;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.resources.Identifier;
 
 public class RecipeScreenshotButtonWidget extends RecipeButtonWidget {
 	public RecipeScreenshotButtonWidget(int x, int y, EmiRecipe recipe) {
@@ -38,10 +36,8 @@ public class RecipeScreenshotButtonWidget extends RecipeButtonWidget {
 
 		int width = recipe.getDisplayWidth() + 8;
 		int height = recipe.getDisplayHeight() + 8;
-		Minecraft client = Minecraft.getInstance();
-		GuiGraphicsExtractor context = new GuiGraphicsExtractor(client, new GuiRenderState(), 0, 0);
 		EmiScreenshotRecorder.saveScreenshot("emi/recipes/" + path, width, height,
-			() -> EmiRenderHelper.renderRecipe(recipe, EmiDrawContext.wrap(context), 0, 0, false, -1));
+			context -> EmiRenderHelper.renderRecipe(recipe, EmiDrawContext.wrap(context), 0, 0, false, -1));
 
 		return true;
 	}

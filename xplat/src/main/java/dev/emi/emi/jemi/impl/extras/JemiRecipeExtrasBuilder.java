@@ -1,6 +1,7 @@
 package dev.emi.emi.jemi.impl.extras;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 import com.google.common.collect.Lists;
 
@@ -15,12 +16,13 @@ import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import mezz.jei.api.gui.widgets.IDrawableWidget;
 import mezz.jei.api.gui.widgets.IButtonWidget;
 import mezz.jei.api.gui.widgets.ICycleButtonWidget;
-import java.util.function.Consumer;
 import mezz.jei.api.gui.widgets.IRecipeWidget;
 import mezz.jei.api.gui.widgets.IScrollBoxWidget;
 import mezz.jei.api.gui.widgets.IScrollGridWidget;
 import mezz.jei.api.gui.widgets.ISlottedRecipeWidget;
 import mezz.jei.api.gui.widgets.ITextWidget;
+import mezz.jei.common.gui.JeiGuiColors;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 
 public class JemiRecipeExtrasBuilder implements IRecipeExtrasBuilder {
@@ -28,7 +30,6 @@ public class JemiRecipeExtrasBuilder implements IRecipeExtrasBuilder {
 	public List<IJeiInputHandler> inputHandlers = Lists.newArrayList();
 	public List<IJeiGuiEventListener> eventListeners = Lists.newArrayList();
 	public List<JemiWidgetBuilder> widgets = Lists.newArrayList();
-	public List<JemiScrollGridWidget> scrollGrids = Lists.newArrayList();
 
 	public JemiRecipeExtrasBuilder(IRecipeSlotDrawablesView slots) {
 		this.slots = slots;
@@ -39,101 +40,77 @@ public class JemiRecipeExtrasBuilder implements IRecipeExtrasBuilder {
 		return slots;
 	}
 
-	// Retained for existing JEI plugins; modern widget overloads are above.
 	@SuppressWarnings("removal")
 	@Override
 	public void addDrawable(IDrawable drawable, int xPos, int yPos) {
 		addDrawable(drawable).setPosition(xPos, yPos);
 	}
 
-	// Retained for existing JEI plugins; modern widget overloads are above.
 	@SuppressWarnings("removal")
 	@Override
 	public IPlaceable<?> addDrawable(IDrawable drawable) {
-		return addEmi(new JemiWidgetBuilder(drawable.getWidth(), drawable.getHeight(), (self, holder) -> {
-			holder.addDrawable(self.x, self.y, drawable.getWidth(), drawable.getHeight(), (raw, mouseX, mouseY, delta) -> {
-				drawable.draw(raw);
-			});
-		}));
+		return addDrawableWidget(drawable);
 	}
 
-    @Override
-    public IDrawableWidget addDrawableWidget(IDrawable drawable) {
-        JemiWidgetBuilder widget = addEmi(new JemiWidgetBuilder(drawable.getWidth(), drawable.getHeight(),
-            (self, holder) -> holder.addDrawable(self.x, self.y, drawable.getWidth(), drawable.getHeight(),
-                (raw, mx, my, delta) -> drawable.draw(raw))));
-        return new JemiWidgetAdapters.Drawable(widget);
-    }
+	private <T extends JemiWidgetAdapters.Widget<?>> T register(T widget) {
+		addEmi(new JemiWidgetBuilder(widget.width, widget.height, (self, holder) -> widget.addTo(holder)));
+		return widget;
+	}
 
-    @Override
-    public IDrawableWidget addTooltipArea(int xPos, int yPos, int width, int height) {
-        JemiWidgetBuilder widget = addEmi(new JemiWidgetBuilder(width, height, (self, holder) -> { }));
-        widget.setPosition(xPos, yPos);
-        return new JemiWidgetAdapters.Drawable(widget);
-    }
+	@Override
+	public IDrawableWidget addDrawableWidget(IDrawable drawable) {
+		JemiWidgetBuilder content = new JemiWidgetBuilder(drawable.getWidth(), drawable.getHeight(), (self, holder) ->
+			holder.addDrawable(self.x, self.y, self.width, self.height, (raw, mx, my, delta) -> drawable.draw(raw)));
+		return register(new JemiWidgetAdapters.Drawable(content));
+	}
 
-    @Override
-    public IButtonWidget<?> addButton(int width, int height, Runnable onPress) {
-        final JemiWidgetAdapters.Button[] adapter = new JemiWidgetAdapters.Button[1];
-        JemiWidgetBuilder widget = addEmi(new JemiWidgetBuilder(width, height,
-            (self, holder) -> holder.addButton(self.x, self.y, self.width, self.height, 0, 0,
-                () -> adapter[0] != null && adapter[0].active && adapter[0].visible,
-                (mx, my, btn) -> { if (adapter[0] != null && adapter[0].active && adapter[0].visible) onPress.run(); })));
-        adapter[0] = new JemiWidgetAdapters.Button(widget);
-        return adapter[0];
-    }
+	@Override
+	public IDrawableWidget addTooltipArea(int x, int y, int width, int height) {
+		return register(new JemiWidgetAdapters.Drawable(width, height)).setPosition(x, y);
+	}
 
-    @Override
-    public <T> ICycleButtonWidget<T> addCycleButton(List<T> values, T initialValue, int width, int height, Consumer<T> onValueChanged) {
-        final int[] index = {Math.max(0, values.indexOf(initialValue))};
-        final java.util.concurrent.atomic.AtomicReference<JemiWidgetAdapters.Cycle<T>> state = new java.util.concurrent.atomic.AtomicReference<>();
-        JemiWidgetBuilder widget = addEmi(new JemiWidgetBuilder(width, height,
-            (self, holder) -> holder.addButton(self.x, self.y, self.width, self.height, 0, 0,
-                () -> !values.isEmpty(),
-                (mx, my, btn) -> {
-                    if (values.isEmpty()) return;
-                    index[0] = (index[0]+1) % values.size();
-                    T next = values.get(index[0]);
-                    state.get().setValue(next);
-                    onValueChanged.accept(next);
-                })));
-        JemiWidgetAdapters.Cycle<T> adapter = new JemiWidgetAdapters.Cycle<>(widget, initialValue);
-        state.set(adapter);
-        return adapter;
-    }
+	@Override
+	public IButtonWidget<?> addButton(int width, int height, Runnable onPress) {
+		return register(new JemiWidgetAdapters.Button(width, height, onPress));
+	}
 
-    @Override
-    public IDrawableWidget addRecipeArrowWidget() {
-        return new JemiWidgetAdapters.Drawable(addEmiTextureAsWidget(EmiTexture.EMPTY_ARROW));
-    }
+	@Override
+	public <T> ICycleButtonWidget<T> addCycleButton(List<T> values, T initialValue, int width, int height, Consumer<T> onValueChanged) {
+		return register(new JemiWidgetAdapters.Cycle<>(width, height, values, initialValue, onValueChanged));
+	}
 
-    @Override
-    public IDrawableWidget addRecipePlusSignWidget() {
-        return new JemiWidgetAdapters.Drawable(addEmiTextureAsWidget(EmiTexture.PLUS));
-    }
+	@Override
+	public IDrawableWidget addRecipeArrowWidget() {
+		return addTexture(EmiTexture.EMPTY_ARROW);
+	}
 
-    @Override
-    public IDrawableWidget addAnimatedRecipeArrowWidget(int ticksPerCycle) {
-        return new JemiWidgetAdapters.Drawable(addAnimatedTextureAsWidget(EmiTexture.EMPTY_ARROW, EmiTexture.FULL_ARROW, ticksPerCycle*50, true, false, false));
-    }
+	@Override
+	public IDrawableWidget addRecipePlusSignWidget() {
+		return addTexture(EmiTexture.PLUS);
+	}
 
-    @Override
-    public IDrawableWidget addAnimatedRecipeFlameWidget(int cookTime) {
-        return new JemiWidgetAdapters.Drawable(addAnimatedTextureAsWidget(EmiTexture.EMPTY_FLAME, EmiTexture.FULL_FLAME, cookTime*50, false, true, true));
-    }
+	@Override
+	public IDrawableWidget addAnimatedRecipeArrowWidget(int ticksPerCycle) {
+		return addAnimation(EmiTexture.EMPTY_ARROW, EmiTexture.FULL_ARROW, ticksPerCycle, true);
+	}
 
-    private JemiWidgetBuilder addEmiTextureAsWidget(EmiTexture texture) {
-        return addEmi(new JemiWidgetBuilder(texture.width, texture.height,
-            (self, holder) -> holder.addTexture(texture, self.x, self.y)));
-    }
+	@Override
+	public IDrawableWidget addAnimatedRecipeFlameWidget(int cookTime) {
+		return addAnimation(EmiTexture.EMPTY_FLAME, EmiTexture.FULL_FLAME, cookTime, false);
+	}
 
-    private JemiWidgetBuilder addAnimatedTextureAsWidget(EmiTexture texture, EmiTexture animated, int millis,
-            boolean horizontal, boolean endToStart, boolean fullToEmpty) {
-        return addEmi(new JemiWidgetBuilder(texture.width, texture.height, (self, holder) -> {
-            holder.addTexture(texture, self.x, self.y);
-            holder.addAnimatedTexture(animated, self.x, self.y, millis, horizontal, endToStart, fullToEmpty);
-        }));
-    }
+	private IDrawableWidget addTexture(EmiTexture texture) {
+		return register(new JemiWidgetAdapters.Drawable(new JemiWidgetBuilder(texture.width, texture.height,
+			(self, holder) -> holder.addTexture(texture, self.x, self.y))));
+	}
+
+	private IDrawableWidget addAnimation(EmiTexture background, EmiTexture animation, int ticks, boolean horizontal) {
+		JemiWidgetBuilder content = new JemiWidgetBuilder(background.width, background.height, (self, holder) -> {
+			holder.addTexture(background, self.x, self.y);
+			holder.addAnimatedTexture(animation, self.x, self.y, Math.max(1, ticks) * 50, horizontal, !horizontal, !horizontal);
+		});
+		return register(new JemiWidgetAdapters.Drawable(content));
+	}
 
 	@Override
 	public void addWidget(IRecipeWidget widget) {
@@ -163,42 +140,40 @@ public class JemiRecipeExtrasBuilder implements IRecipeExtrasBuilder {
 
 	@Override
 	public IScrollBoxWidget addScrollBoxWidget(int width, int height, int xPos, int yPos) {
-		return new JemiScrollBoxWidget(xPos, yPos, width, height);
+		JemiScrollBoxWidget box = new JemiScrollBoxWidget(xPos, yPos, width, height);
+		addEmi(new JemiWidgetBuilder(width, height, (self, holder) -> holder.add(box)));
+		return box;
 	}
 
 	@Override
 	public IScrollGridWidget addScrollGridWidget(List<IRecipeSlotDrawable> slots, int columns, int visibleRows) {
 		JemiScrollGridWidget grid = new JemiScrollGridWidget(slots, 0, 0, columns, visibleRows);
-		scrollGrids.add(grid);
+		addEmi(new JemiWidgetBuilder(grid.getWidth(), grid.getHeight(), (self, holder) -> holder.add(grid)));
 		return grid;
 	}
 
-	// Retained for existing JEI plugins; modern widget overloads are above.
 	@SuppressWarnings("removal")
 	@Override
 	public IPlaceable<?> addRecipeArrow() {
-		return addEmiTexture(EmiTexture.EMPTY_ARROW);
+		return addRecipeArrowWidget();
 	}
 
-	// Retained for existing JEI plugins; modern widget overloads are above.
 	@SuppressWarnings("removal")
 	@Override
 	public IPlaceable<?> addRecipePlusSign() {
-		return addEmiTexture(EmiTexture.PLUS);
+		return addRecipePlusSignWidget();
 	}
 
-	// Retained for existing JEI plugins; modern widget overloads are above.
 	@SuppressWarnings("removal")
 	@Override
 	public IPlaceable<?> addAnimatedRecipeArrow(int ticksPerCycle) {
-		return addAnimatedEmiTexture(EmiTexture.EMPTY_ARROW, EmiTexture.FULL_ARROW, ticksPerCycle * 1000 / 20, true, false, false);
+		return addAnimatedRecipeArrowWidget(ticksPerCycle);
 	}
 
-	// Retained for existing JEI plugins; modern widget overloads are above.
 	@SuppressWarnings("removal")
 	@Override
 	public IPlaceable<?> addAnimatedRecipeFlame(int cookTime) {
-		return addAnimatedEmiTexture(EmiTexture.EMPTY_FLAME, EmiTexture.FULL_FLAME, cookTime * 1000 / 20, false, true, true);
+		return addAnimatedRecipeFlameWidget(cookTime);
 	}
 
 	@Override
@@ -210,22 +185,9 @@ public class JemiRecipeExtrasBuilder implements IRecipeExtrasBuilder {
 
 	@Override
 	public ITextWidget addCookingExperienceText(float experience, int maxWidth, int maxHeight) {
-		var text = net.minecraft.network.chat.Component.translatable("gui.jei.category.smelting.experience", experience);
-		return addText(text, maxWidth, maxHeight).setColor(mezz.jei.common.gui.JeiGuiColors.getColor(
-			mezz.jei.common.gui.JeiGuiColors.GuiColor.RECIPE_COOKING_EXPERIENCE_TEXT));
-	}
-
-	private IPlaceable<?> addEmiTexture(EmiTexture texture) {
-		return addEmi(new JemiWidgetBuilder(texture.width, texture.height, (self, holder) -> {
-			holder.addTexture(texture, self.x, self.y);
-		}));
-	}
-
-	private IPlaceable<?> addAnimatedEmiTexture(EmiTexture texture, EmiTexture animated, int time, boolean horizontal, boolean endToStart, boolean fullToEmpty) {
-		return addEmi(new JemiWidgetBuilder(texture.width, texture.height, (self, holder) -> {
-			holder.addTexture(texture, self.x, self.y);
-			holder.addAnimatedTexture(animated, self.x, self.y, time, horizontal, endToStart, fullToEmpty);
-		}));
+		Component text = Component.translatable("gui.jei.category.smelting.experience", experience);
+		return addText(text, maxWidth, maxHeight).setColor(JeiGuiColors.getColor(
+			JeiGuiColors.GuiColor.RECIPE_COOKING_EXPERIENCE_TEXT));
 	}
 
 	private JemiWidgetBuilder addEmi(JemiWidgetBuilder builder) {

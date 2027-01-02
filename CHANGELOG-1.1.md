@@ -2,11 +2,7 @@
 
 **Minecraft:** 26.3  
 **Loaders:** Fabric, NeoForge, Forge  
-**Branch status:** development; Fabric and Forge singleplayer logs show full discovery counts after the render-thread fix. NeoForge verification is outstanding (the latest supplied log has no EMI mod loaded).  
-**Last updated:** 2026-10-28 (Dev 3.13 enchantment information text contrast)  
-**Base:** the uploaded 26.3 source, plus all v30 changes. This file tracks everything retained for the eventual 1.1 release.
-
-This changelog is written for developers and pack maintainers. Each entry explains the problem, the implementation, and any impact on integrations. Links to upstream issues mean **related work in PF-EMI**, not a claim that those issues have been closed upstream or reproduced under every supported loader.
+These notes cover the development of PF-EMI 1.1 for Minecraft 26.3 through October 28, 2026. Test results refer to the builds available at the time. See [the changelog](CHANGELOG.md) for later releases.
 
 ## Unreleased 1.1 — Dev 3.13 (enchantment incompatibility text contrast)
 
@@ -51,7 +47,7 @@ This changelog is written for developers and pack maintainers. Each entry explai
 
 **Reported:** After applying Dev 3.10, both the root Fabric/NeoForge Gradle build and the standalone Forge Gradle build returned `BUILD SUCCESSFUL`. The post-build validator correctly rejected the Forge JAR because `dev/emi/emi/platform/forge/EmiForge.class` and every other Forge platform class were absent. This is a **broken Forge artifact**, not a compilation failure in the shared source and not the informational Mavenizer `Cache miss!` message.
 
-**Root-cause investigation:** Compared `forge/build.gradle` against the uploaded 26.3 archive containing a previously built, valid Forge JAR. That working configuration used Gradle's conventional `src/main/java` source root and added the shared tree with `sourceSets.main.java { srcDir '../xplat/src/main/java' }`. Dev 3.9 replaced this with an explicit `setSrcDirs(...)`; despite its source-set preflight passing, Forge produced a shared-code-only JAR. The **source-set replacement is the leading regression suspect**, but the exact interaction with ForgeGradle's compile task is not confirmed without executing Gradle under Java 25.
+**Root-cause investigation:** Compared `forge/build.gradle` against the earlier 26.3 archive containing a previously built, valid Forge JAR. That working configuration used Gradle's conventional `src/main/java` source root and added the shared tree with `sourceSets.main.java { srcDir '../xplat/src/main/java' }`. Dev 3.9 replaced this with an explicit `setSrcDirs(...)`; despite its source-set preflight passing, Forge produced a shared-code-only JAR. The **source-set replacement is the leading regression suspect**, but the exact interaction with ForgeGradle's compile task is not confirmed without executing Gradle under Java 25.
 
 ### Implementation
 
@@ -67,7 +63,7 @@ This changelog is written for developers and pack maintainers. Each entry explai
 
 **Tracker:** PF-EMI internal build regression; no upstream EMI issue number. Do not treat it as a Forge/Mavenizer cache bug.
 
-**Checked:** Compared source-set configuration and known compiled Forge class entries against the older uploaded working 26.3 JAR; verified the patch contents, required source file list and validator structure. **Not checked:** actual Java 25/ForgeGradle execution or runtime behavior. The next acceptance test is `build.bat --forge-only`, followed by confirmation that the Forge JAR passes its validator and the game loads without entrypoint errors. If it fails again, keep the `compileJava` error and the resulting JAR; they will distinguish compilation inputs from packaging loss.
+**Checked:** Compared source-set configuration and known compiled Forge class entries against the previous 26.3 JAR; verified the patch contents, required source file list and validator structure. **Not checked:** actual Java 25/ForgeGradle execution or runtime behavior. The next acceptance test is `build.bat --forge-only`, followed by confirmation that the Forge JAR passes its validator and the game loads without entrypoint errors. If it fails again, keep the `compileJava` error and the resulting JAR; they will distinguish compilation inputs from packaging loss.
 
 ---
 
@@ -525,13 +521,13 @@ These are retained **without reverting or reimplementing** them. See the archive
 | Fuel browser | Hover the fuel display to see burn duration in seconds, in addition to existing smelt totals | PF-EMI QoL |
 | Creative index | Avoid dereferencing failed creative-tab population results a second time | Internal finding |
 
-The v29 26.3 fuel-discovery fix (all 18 built-in vanilla cooking-time providers, including wood items) is **part of the uploaded baseline** and continues to be present. Its behavior is documented in `CHANGELOG.md`.
+The v29 26.3 fuel-discovery fix (all 18 built-in vanilla cooking-time providers, including wood items) is **part of the 26.3 baseline** and continues to be present. Its behavior is documented in `CHANGELOG.md`.
 
 ## API / ABI compatibility (developer-facing)
 
 | Surface | Status in this development pass |
 | --- | --- |
-| `dev.emi.emi.api.*` Java source, including plugin and handler interfaces | **Unchanged** relative to the uploaded 26.3 baseline |
+| `dev.emi.emi.api.*` Java source, including plugin and handler interfaces | **Unchanged** relative to the 26.3 baseline |
 | Loader-specific public API sources | **Unchanged** |
 | Public Java classes, method names/signatures in the added changes | **No intended changes** |
 | JEI bridge | No new JEI interface implementation or JEI dependency requirement |
@@ -558,9 +554,3 @@ The v29 26.3 fuel-discovery fix (all 18 built-in vanilla cooking-time providers,
 - [#1247](https://github.com/emilyploszaj/emi/issues/1247): partially consumed recipe-tree ingredients need explicit semantics or an API design; **do not** infer amounts from remainders without agreement.
 - [#1263](https://github.com/emilyploszaj/emi/issues/1263): deleted items still visible. Reproduction and loader/addon interactions still need inspection; not marked fixed.
 - Villager trades, major index/sidebar changes, or new recipe protocols: intentionally withheld from this update to avoid an unreviewed breaking redesign or incompatible public hook.
-
-## Source and distribution policy
-
-- 1.1 is a **single cumulative patch**. Apply to the uploaded 26.3 baseline, not as a sequence of v30 + development fixes. v30 changes are already included in the 1.1 patch.
-- Patch files are at the ZIP root with their original paths. No nested project directory, build caches, logs, release JARs, duplicated source archives or automated build step.
-- Upstream EMI contribution guidelines are treated as a quality/compatibility guide; **this is a PF-EMI-local change**, not a submitted upstream pull request. Upstream authors discourage LLM-generated contributions, and no such PR is being made.

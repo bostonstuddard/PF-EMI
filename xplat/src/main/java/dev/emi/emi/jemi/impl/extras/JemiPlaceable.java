@@ -13,7 +13,6 @@ public class JemiPlaceable<T extends IPlaceable<T>> implements IPlaceable<T> {
 		this.height = height;
 	}
 
-	// The self-referential IPlaceable generic requires this cast in the legacy adapter.
 	@SuppressWarnings("unchecked")
 	@Override
 	public T setPosition(int xPos, int yPos) {
@@ -23,10 +22,10 @@ public class JemiPlaceable<T extends IPlaceable<T>> implements IPlaceable<T> {
 	}
 
 	@Override
-    public T setPosition(int areaX, int areaY, int areaWidth, int areaHeight,
-            HorizontalAlignment h, VerticalAlignment v) {
-        return setPosition(areaX + h.getXPos(areaWidth, width), areaY + v.getYPos(areaHeight, height));
-    }
+	public T setPosition(int areaX, int areaY, int areaWidth, int areaHeight,
+			HorizontalAlignment h, VerticalAlignment v) {
+		return setPosition(areaX + h.getXPos(areaWidth, width), areaY + v.getYPos(areaHeight, height));
+	}
 
 	@Override
 	public int getWidth() {

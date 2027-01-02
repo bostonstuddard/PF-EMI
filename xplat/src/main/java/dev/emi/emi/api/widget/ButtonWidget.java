@@ -47,7 +47,6 @@ public class ButtonWidget extends Widget {
 		} else if (getBounds().contains(mouseX, mouseY)) {
 			v += this.height;
 		}
-		context.enableDepthTest();
 		context.drawTexture(texture, this.x, this.y, this.u, v, this.width, this.height);
 	}
 

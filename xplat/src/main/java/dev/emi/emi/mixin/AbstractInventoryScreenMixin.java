@@ -1,24 +1,14 @@
 package dev.emi.emi.mixin;
 
 import java.util.Collection;
-import java.util.List;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.screens.inventory.EffectsInInventory;
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffectUtil;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyArgs;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.google.common.collect.Ordering;
 
@@ -26,113 +16,97 @@ import dev.emi.emi.config.EffectLocation;
 import dev.emi.emi.config.EmiConfig;
 import dev.emi.emi.mixin.accessor.HandledScreenAccessor;
 import dev.emi.emi.platform.EmiAgnos;
-import dev.emi.emi.runtime.EmiDrawContext;
-import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.Hud;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.EffectsInInventory;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffectUtil;
 
 @Mixin(EffectsInInventory.class)
 public abstract class AbstractInventoryScreenMixin {
-	@Unique
-	private static boolean hasInventoryTabs = EmiAgnos.isModLoaded("inventorytabs");
-
 	@Shadow @Final
 	private AbstractContainerScreen<?> screen;
-
 	@Shadow @Final
 	private Minecraft minecraft;
 
 	@Shadow
+	private void extractEffects(GuiGraphicsExtractor draw, Collection<MobEffectInstance> effects,
+			int x, int step, int width) {
+		throw new AssertionError();
+	}
+
+	@Shadow
 	private Component getEffectName(MobEffectInstance effect) {
-		throw new UnsupportedOperationException();
+		throw new AssertionError();
 	}
 
 	@Shadow
-	private int extractBackground(final GuiGraphicsExtractor graphics, final Font font, final Component effectName, final Component duration, final int x0, final int y0, final boolean isAmbient, final int maxTextureWidth) {
-		throw new UnsupportedOperationException();
+	private int extractBackground(GuiGraphicsExtractor draw, Font font, Component name, Component duration,
+			int x, int y, boolean ambient, int width) {
+		throw new AssertionError();
 	}
 
 	@Shadow
-	private void extractText(final GuiGraphicsExtractor graphics, final Component effectText, final Component duration, final Font font, final int x0, final int y0, final int textureWidth, final int yStep) {
-		throw new UnsupportedOperationException();
+	private void extractText(GuiGraphicsExtractor draw, Component name, Component duration, Font font,
+			int x, int y, int width, int step) {
+		throw new AssertionError();
 	}
 
-	private void emi$drawCenteredEffects(GuiGraphicsExtractor raw, int mouseX, int mouseY) {
-		EmiDrawContext context = EmiDrawContext.wrap(raw);
-		context.resetColor();
-		Collection<MobEffectInstance> effects = Ordering.natural().sortedCopy(this.minecraft.player.getActiveEffects());
-		int size = effects.size();
-		if (size == 0) {
+	@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+	private void emi$positionEffects(GuiGraphicsExtractor draw, CallbackInfo ci) {
+		EffectLocation location = EmiConfig.effectLocation;
+		if (location == EffectLocation.RIGHT) {
 			return;
 		}
-		boolean wide = size == 1;
-		HandledScreenAccessor acc = (HandledScreenAccessor) this.screen;
-		int y = acc.getY() - 34;
-		if (this.screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen || hasInventoryTabs) {
-			y -= 28;
-			if (this.screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen && EmiAgnos.isForge()) {
-				y -= 22;
-			}
+		ci.cancel();
+		if (location == EffectLocation.HIDDEN || minecraft.player == null || minecraft.level == null) {
+			return;
 		}
-		int xOff = 34;
-		if (wide) {
-			xOff = 122;
-		} else if (size > 5) {
-			xOff = (acc.getBackgroundWidth() - 32) / (size - 1);
+		Collection<MobEffectInstance> effects = minecraft.player.getActiveEffects();
+		if (effects.isEmpty()) {
+			return;
 		}
-		int width = (size - 1) * xOff + (wide ? 120 : 32);
-		int x = acc.getX() + (acc.getBackgroundWidth() - width) / 2;
-		MobEffectInstance hovered = null;
-		int restoreY = acc.getY();
-		try {
-			acc.setY(y);
-			for (MobEffectInstance inst : effects) {
-				int ew = wide ? 120 : 32;
-				this.extractBackground(context.raw(), this.screen.getFont(), this.getEffectName(inst), MobEffectUtil.formatDuration(inst, 1.0f, minecraft.level.tickRateManager().tickrate()), x, y, inst.isAmbient(), ew);
-				this.extractText(context.raw(), this.getEffectName(inst), MobEffectUtil.formatDuration(inst, 1.0f, minecraft.level.tickRateManager().tickrate()), this.screen.getFont(), x, y, ew, 33);
-				context.raw().blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED, net.minecraft.client.gui.Hud.getMobEffectSprite(inst.getEffect()), x + 7, y + 7, 18, 18);
-				if (mouseX >= x && mouseX < x + ew && mouseY >= y && mouseY < y + 32) {
-					hovered = inst;
-				}
-				x += xOff;
-			}
-		} finally {
-			acc.setY(restoreY);
+		HandledScreenAccessor bounds = (HandledScreenAccessor) screen;
+		if (location == EffectLocation.TOP) {
+			emi$drawRow(draw, bounds, effects);
+			return;
 		}
-		if (hovered != null && size > 1) {
-			List<Component> list = List.of(this.getEffectName(hovered), MobEffectUtil.formatDuration(hovered, 1.0f, minecraft.level.tickRateManager().tickrate()));
-			List<ClientTooltipComponent> components = list.stream()
-					.map(Component::getVisualOrderText)
-					.map(ClientTooltipComponent::create)
-					.toList();
-			context.deferTooltip(() -> context.raw().tooltip(minecraft.font, components, mouseX, Math.max(mouseY, 16), DefaultTooltipPositioner.INSTANCE, null, 1));
-		}
+
+		int width = location.compressed ? 32 : 120;
+		int x = location == EffectLocation.RIGHT_COMPRESSED
+			? bounds.getX() + bounds.getBackgroundWidth() + 2 : bounds.getX() - width - 2;
+		int step = effects.size() > 5 ? 132 / (effects.size() - 1) : 33;
+		extractEffects(draw, effects, x, step, width);
 	}
 
-	@ModifyArgs(
-			method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/inventory/EffectsInInventory;extractEffects(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Ljava/util/Collection;III)V")
-	)
-	private void adaptEmiEffectLayout(Args args) {
-		// Suppress the same effect list at the render call, independent of local variable names.
-		if (EmiConfig.effectLocation == EffectLocation.HIDDEN) {
-			args.set(1, List.of());
-			return;
+	@Unique
+	private void emi$drawRow(GuiGraphicsExtractor draw, HandledScreenAccessor bounds,
+			Collection<MobEffectInstance> effects) {
+		int y = bounds.getY() - 34;
+		boolean creative = screen instanceof CreativeModeInventoryScreen;
+		if (creative || EmiAgnos.isModLoaded("inventorytabs")) {
+			y -= creative && EmiAgnos.isForge() ? 50 : 28;
 		}
-		int originalXo = args.get(2);
-		if (EmiConfig.effectLocation == EffectLocation.TOP) {
-			GuiGraphicsExtractor graphics = args.get(0);
-			emi$drawCenteredEffects(graphics, graphics.mouseX(), graphics.mouseY());
-			args.set(1, List.of());
-		}
-		int newXo = switch (EmiConfig.effectLocation) {
-			case RIGHT, RIGHT_COMPRESSED, HIDDEN -> originalXo;
-			case TOP -> ((HandledScreenAccessor) this.screen).getX();
-			case LEFT_COMPRESSED -> ((HandledScreenAccessor) this.screen).getX() - 2 - 32;
-			case LEFT -> ((HandledScreenAccessor) this.screen).getX() - 2 - 120;
-		};
-		args.set(2, newXo);
-
-		if (EmiConfig.effectLocation.compressed) {
-			args.set(4, 32);
+		int count = effects.size();
+		int width = count == 1 ? 120 : 32;
+		int step = count == 1 ? 0 : Math.clamp((bounds.getBackgroundWidth() - width) / (count - 1), 1, 34);
+		int x = bounds.getX() + (bounds.getBackgroundWidth() - width - step * (count - 1)) / 2;
+		Font font = screen.getFont();
+		float tickRate = minecraft.level.tickRateManager().tickrate();
+		for (MobEffectInstance effect : Ordering.natural().sortedCopy(effects)) {
+			Component name = getEffectName(effect);
+			Component duration = MobEffectUtil.formatDuration(effect, 1.0f, tickRate);
+			int actualWidth = extractBackground(draw, font, name, duration, x, y, effect.isAmbient(), width);
+			extractText(draw, name, duration, font, x, y, actualWidth, 32);
+			draw.blitSprite(GuiPipeline.TEXTURED, Hud.getMobEffectSprite(effect.getEffect()), x + 7, y + 7, 18, 18);
+			x += step;
 		}
 	}
 }

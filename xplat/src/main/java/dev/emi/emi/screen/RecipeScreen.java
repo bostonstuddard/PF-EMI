@@ -21,6 +21,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.google.common.collect.Lists;
 
 import dev.emi.emi.EmiPort;
+import dev.emi.emi.widget.RecipeScrollWidget;
 import dev.emi.emi.EmiRenderHelper;
 import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.recipe.EmiRecipe;
@@ -545,6 +546,15 @@ public class RecipeScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double amount) {
+		for (WidgetGroup group : currentPage) {
+			int mx = (int) Math.floor(mouseX) - group.x();
+			int my = (int) Math.floor(mouseY) - group.y();
+			for (Widget widget : group.widgets) {
+				if (widget instanceof RecipeScrollWidget scroll && scroll.getBounds().contains(mx, my) && scroll.scroll(amount)) {
+					return true;
+				}
+			}
+		}
 		if (EmiScreenManager.mouseScrolled(mouseX, mouseY, amount)) {
 			return true;
 		} else if (mouseX > x && mouseX < x + backgroundWidth && mouseY < x + backgroundHeight) {

@@ -1,7 +1,6 @@
 package dev.emi.emi;
 
 import dev.emi.emi.api.stack.Comparison;
-import dev.emi.emi.mixin.accessor.SmithingTransformRecipeAccessor;
 import dev.emi.emi.platform.EmiAgnos;
 import dev.emi.emi.registry.EmiRecipes;
 import dev.emi.emi.runtime.EmiClientRecipeFallback;
@@ -24,24 +23,13 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.flag.FeatureFlagSet;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
-import net.minecraft.world.item.crafting.CraftingInput;
-import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeMap;
-import net.minecraft.world.item.crafting.SingleItemRecipe;
-import net.minecraft.world.item.crafting.SingleRecipeInput;
-import net.minecraft.world.item.crafting.SmithingRecipe;
-import net.minecraft.world.item.crafting.SmithingRecipeInput;
-import net.minecraft.world.item.crafting.SmithingTransformRecipe;
-import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.TallFlowerBlock;
@@ -56,7 +44,6 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 public final class EmiPort {
-	private static final net.minecraft.util.RandomSource RANDOM = net.minecraft.util.RandomSource.create();
 
 	public static MutableComponent copyText(net.minecraft.network.chat.FormattedText text) {
 		MutableComponent result = Component.empty();
@@ -110,7 +97,7 @@ public final class EmiPort {
 	public static InputStream getInputStream(Resource resource) {
 		try {
 			return resource.open();
-		} catch (Exception e) {
+		} catch (java.io.IOException e) {
 			return null;
 		}
 	}
@@ -119,17 +106,10 @@ public final class EmiPort {
 		return EmiPortClient.addRandomBanner(patterns, random);
 	}
 
-	public static boolean canTallFlowerDuplicate(TallFlowerBlock tallFlowerBlock) {
-		try {
-			// TallFlowerBlock is the vanilla two-high, bonemeal-duplicable flower.
-			// 26.3 requires a live BonemealSource/context for the former probes.
-			// These inputs are unavailable in recipe discovery.
-			return tallFlowerBlock != null;
-		} catch(Exception e) {
-			return false;
-		}
+	public static boolean canTallFlowerDuplicate(TallFlowerBlock block) {
+		// Recipe discovery has no level or position for a bonemeal interaction.
+		return block != null;
 	}
-
 
 	public static int getGuiScale(Minecraft client) {
 		return (int) client.getWindow().getGuiScale();
