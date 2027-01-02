@@ -1,146 +1,131 @@
 package dev.emi.emi.runtime;
 
-import java.io.File;
-import java.util.Optional;
+import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.util.Util;
-import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.ClickEvent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+
+import org.joml.Vector4f;
+
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.renderpearl.api.commands.CommandEncoder;
-import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.ProjectionType;
-import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.GpuFormat;
+
 import dev.emi.emi.EmiPort;
 import dev.emi.emi.config.EmiConfig;
-import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
+import dev.emi.emi.mixin.accessor.RenderTargetAccessor;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.render.GuiRenderer;
+import net.minecraft.client.renderer.state.WindowRenderState;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.Util;
 
 public class EmiScreenshotRecorder {
-	private static final String SCREENSHOTS_DIRNAME = "screenshots";
-
 	public static void saveScreenshot(String path, int width, int height, Runnable renderer) {
-		if (!RenderSystem.isOnRenderThread()) {
-			Minecraft.getInstance().execute(() -> saveScreenshotInner(path, width, height, renderer));
-		} else {
-			saveScreenshotInner(path, width, height, renderer);
-		}
+		saveScreenshot(path, width, height, context -> renderer.run());
 	}
 
-	private static void saveScreenshotInner(String path, int width, int height, Runnable renderer) {
+	public static void saveScreenshot(String path, int width, int height, Consumer<GuiGraphicsExtractor> renderer) {
 		Minecraft client = Minecraft.getInstance();
-
-		int scale;
-		if (EmiConfig.recipeScreenshotScale < 1) {
-			scale = EmiPort.getGuiScale(client);
+		if (RenderSystem.isOnRenderThread()) {
+			capture(client, path, width, height, renderer);
 		} else {
-			scale = EmiConfig.recipeScreenshotScale;
+			client.execute(() -> capture(client, path, width, height, renderer));
 		}
-
-		RenderTarget framebuffer = new TextureTarget("EMI Screenshot", width * scale, height * scale, null, GpuFormat.RGBA8_UNORM);
-
-		GpuTexture colorTexture = framebuffer.getColorTexture();
-		if (colorTexture != null) {
-			try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder()
-					.createRenderPass(() -> "EMI Screenshot", framebuffer.getColorTextureView(), Optional.empty())) {
-				Matrix4fStack view = RenderSystem.getModelViewStack();
-				view.pushMatrix();
-				view.identity();
-				view.translate(-1.0f, 1.0f, 0.0f);
-				view.scale(2f / width, -2f / height, -1f / 1000f);
-				view.translate(0.0f, 0.0f, 10.0f);
-
-				GpuBufferSlice backupProj = RenderSystem.getProjectionMatrixBuffer();
-				ProjectionType backupProjType = RenderSystem.getProjectionType();
-
-				GpuBuffer projBuf = RenderSystem.getDevice().createBuffer(() -> "EMI Projection", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, 64);
-				try (GpuBufferSlice.MappedView mapped = projBuf.map(false, true)) {
-					new Matrix4f().identity().get(mapped.data());
-				}
-				RenderSystem.setProjectionMatrix(projBuf.slice(), ProjectionType.ORTHOGRAPHIC);
-
-				renderer.run();
-
-				RenderSystem.setProjectionMatrix(backupProj, backupProjType);
-				projBuf.close();
-				view.popMatrix();
-			}
-		}
-
-		saveScreenshotInner(client.gameDirectory, path, framebuffer,
-			message -> client.execute(() -> client.gui.hud.getChat().addClientSystemMessage(message)));
 	}
 
-	private static void saveScreenshotInner(File gameDirectory, String suggestedPath, RenderTarget framebuffer, Consumer<Component> messageReceiver) {
-		takeScreenshot(framebuffer, nativeImage -> {
-			File screenshots = new File(gameDirectory, SCREENSHOTS_DIRNAME);
-			screenshots.mkdir();
-
-			String filename = getScreenshotFilename(screenshots, suggestedPath);
-			File file = new File(screenshots, filename);
-
-			File parent = file.getParentFile();
-			parent.mkdirs();
-
-			Util.ioPool().execute(() -> {
-				try {
-					nativeImage.writeToFile(file);
-
-					Component text = EmiPort.literal(filename,
-						Style.EMPTY.withUnderlined(true).withClickEvent(new ClickEvent.OpenFile(file.getAbsoluteFile())));
-					messageReceiver.accept(EmiPort.translatable("screenshot.success", text));
-				} catch (Throwable e) {
-					EmiLog.error("Failed to write screenshot", e);
-					messageReceiver.accept(EmiPort.translatable("screenshot.failure", e.getMessage()));
-				} finally {
-					nativeImage.close();
-				}
+	private static void capture(Minecraft client, String path, int width, int height, Consumer<GuiGraphicsExtractor> renderer) {
+		int scale = EmiConfig.recipeScreenshotScale > 0 ? EmiConfig.recipeScreenshotScale : EmiPort.getGuiScale(client);
+		RenderTarget target = new TextureTarget("EMI recipe", width * scale, height * scale, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+		try {
+			renderTo(client, target, scale, renderer);
+			Screenshot.takeScreenshot(target, image -> {
+				target.destroyBuffers();
+				Util.ioPool().execute(() -> writeScreenshot(client, path, image));
 			});
-		});
+		} catch (RuntimeException | Error failure) {
+			target.destroyBuffers();
+			throw failure;
+		}
 	}
 
-	private static void takeScreenshot(RenderTarget framebuffer, Consumer<NativeImage> consumer) {
-		int i = framebuffer.width;
-		int j = framebuffer.height;
-		GpuTexture gputexture = framebuffer.getColorTexture();
-		if (gputexture == null) {
-			return;
+	private static void renderTo(Minecraft client, RenderTarget target, int scale, Consumer<GuiGraphicsExtractor> renderer) {
+		RenderTargetAccessor accessor = (RenderTargetAccessor) (Object) client.gameRenderer;
+		RenderTarget previous = client.gameRenderer.mainRenderTarget();
+		WindowRenderState window = client.gameRenderer.gameRenderState().windowRenderState;
+		int width = window.width;
+		int height = window.height;
+		int guiScale = window.guiScale;
+		GuiRenderState state = new GuiRenderState();
+		RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
+			target.getColorTexture(), new Vector4f(), target.getDepthTexture(), 0.0);
+		RenderSystem.backupProjectionMatrix();
+		try (GuiRenderer gui = new GuiRenderer(state, client.gameRenderer.featureRenderDispatcher(), List.of())) {
+			// GuiRenderer reads its projection dimensions from the current window state.
+			accessor.emi$setMainRenderTarget(target);
+			window.width = target.width;
+			window.height = target.height;
+			window.guiScale = scale;
+			GuiGraphicsExtractor context = new GuiGraphicsExtractor(client, state, -1, -1);
+			renderer.accept(context);
+			context.extractDeferredElements(-1, -1, 0);
+			gui.render();
+		} finally {
+			accessor.emi$setMainRenderTarget(previous);
+			window.width = width;
+			window.height = height;
+			window.guiScale = guiScale;
+			RenderSystem.restoreProjectionMatrix();
 		}
-		int usage = GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST;
-		GpuBuffer gpubuffer = RenderSystem.getDevice()
-			.createBuffer(() -> "EMI Screenshot buffer", usage, i * j * gputexture.getFormat().blockSize());
-		CommandEncoder commandencoder = RenderSystem.getDevice().createCommandEncoder();
-		commandencoder.copyTextureToBuffer(gputexture, gpubuffer, 0, () -> {
-			try (GpuBufferSlice.MappedView mappedview = gpubuffer.map(true, false)) {
-				NativeImage nativeimage = new NativeImage(i, j, false);
+	}
 
-				for (int i1 = 0; i1 < j; i1++) {
-					for (int j1 = 0; j1 < i; j1++) {
-						int k1 = mappedview.data().getInt((j1 + i1 * i) * gputexture.getFormat().blockSize());
-						nativeimage.setPixelABGR(j1, j - i1 - 1, k1 | 0xFF000000);
-					}
-				}
-
-				consumer.accept(nativeimage);
+	private static void writeScreenshot(Minecraft client, String path, NativeImage image) {
+		Component message;
+		try (image) {
+			Path directory = client.gameDirectory.toPath().resolve("screenshots").toAbsolutePath().normalize();
+			Path file = reserveFile(directory, path);
+			try {
+				image.writeToFile(file.toFile());
+			} catch (IOException | RuntimeException e) {
+				Files.deleteIfExists(file);
+				throw e;
 			}
-
-			gpubuffer.close();
-		}, 0);
+			Component link = EmiPort.literal(directory.relativize(file).toString(),
+				Style.EMPTY.withUnderlined(true).withClickEvent(new ClickEvent.OpenFile(file.toFile())));
+			message = EmiPort.translatable("screenshot.success", link);
+		} catch (IOException | RuntimeException e) {
+			EmiLog.error("Failed to write screenshot", e);
+			message = EmiPort.translatable("screenshot.failure", e.getMessage());
+		}
+		sendMessage(client, message);
 	}
 
-	private static String getScreenshotFilename(File directory, String path) {
-		int i = 1;
-		while ((new File(directory, path + (i == 1 ? "" : "_" + i) + ".png")).exists()) {
-			++i;
+	private static Path reserveFile(Path directory, String path) throws IOException {
+		Path base = directory.resolve(path).normalize();
+		if (!base.startsWith(directory) || base.equals(directory)) {
+			throw new IOException("Invalid screenshot path");
 		}
-		return path + (i == 1 ? "" : "_" + i) + ".png";
+		Files.createDirectories(base.getParent());
+		for (int i = 1; ; i++) {
+			String suffix = i == 1 ? ".png" : "_" + i + ".png";
+			try {
+				return Files.createFile(base.resolveSibling(base.getFileName() + suffix));
+			} catch (FileAlreadyExistsException e) {
+				// Another capture may still be writing the previous image.
+			}
+		}
+	}
+
+	private static void sendMessage(Minecraft client, Component message) {
+		client.execute(() -> client.gui.hud.getChat().addClientSystemMessage(message));
 	}
 }

@@ -24,11 +24,12 @@ public interface EmiTooltipComponent extends ClientTooltipComponent {
 	default void extractImage(Font textRenderer, int x, int y, int width, int height, GuiGraphicsExtractor raw) {
 		EmiDrawContext context = EmiDrawContext.wrap(raw);
 		context.push();
-		context.matrices().translate(x, y);
-		context.setOverlay(true);
-		drawTooltip(context, new TooltipRenderData(textRenderer, x, y));
-		context.setOverlay(false);
-		context.pop();
+		try {
+			context.matrices().translate(x, y);
+			drawTooltip(context, new TooltipRenderData(textRenderer, x, y));
+		} finally {
+			context.pop();
+		}
 	}
 
 	@Override

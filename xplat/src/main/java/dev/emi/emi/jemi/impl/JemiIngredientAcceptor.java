@@ -10,7 +10,6 @@ import org.jetbrains.annotations.Nullable;
 
 import com.google.common.collect.Lists;
 
-import dev.emi.emi.EmiPort;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.config.FluidUnit;
@@ -39,50 +38,62 @@ import net.minecraft.world.level.material.Fluid;
 public class JemiIngredientAcceptor implements IIngredientAcceptor<JemiIngredientAcceptor> {
 	public static final Pattern FLUID_END = Pattern.compile("(^|\\s)([\\d,]+)\\s*mB$");
 	public final RecipeIngredientRole role;
+	public boolean catalyst;
 	public final List<EmiStack> stacks = Lists.newArrayList();
 
 	public JemiIngredientAcceptor(RecipeIngredientRole role) {
 		this.role = role;
 	}
 
-	// Third-party legacy JEI renderers still implement the older tooltip signature.
 	@SuppressWarnings({"rawtypes", "unchecked", "removal"})
-	public void coerceStacks(IRecipeSlotRichTooltipCallback richTooltipCallback, Map<IIngredientType<?>, IngredientRenderer<?>> renderers) {
-		if (richTooltipCallback == null && renderers == null) {
+	public void coerceStacks(IRecipeSlotRichTooltipCallback callback, Map<IIngredientType<?>, IngredientRenderer<?>> renderers) {
+		if (callback == null && (renderers == null || renderers.isEmpty())) {
 			return;
 		}
 		for (EmiStack stack : stacks) {
-			ITypedIngredient typed = JemiUtil.getTyped(stack).orElse(null);
-			if (typed != null && (stack instanceof JemiStack || stack.getKey() instanceof Fluid)) {
-				List<Component> base = Lists.newArrayList();
-				if (renderers != null && renderers.containsKey(typed.getType())) {
-					base.addAll(((IngredientRenderer) renderers.get(typed.getType())).renderer().getTooltip(typed.getIngredient(), TooltipFlag.NORMAL));
+			if (!(stack instanceof JemiStack || stack.getKey() instanceof Fluid)) {
+				continue;
+			}
+			ITypedIngredient<?> typed = JemiUtil.getTyped(stack).orElse(null);
+			if (typed == null) {
+				continue;
+			}
+			IngredientRenderer renderer = renderers == null ? null : renderers.get(typed.getType());
+			List<Component> lines = List.of();
+			if (renderer != null) {
+				lines = renderer.renderer().getTooltip(typed.getIngredient(), TooltipFlag.NORMAL);
+			}
+			if (callback != null) {
+				JemiTooltipBuilder tooltip = new JemiTooltipBuilder();
+				if (lines.isEmpty()) {
+					tooltip.add(stack.getName());
+				} else {
+					tooltip.addAll(lines);
 				}
-				if (base == null || base.isEmpty()) {
-					if (richTooltipCallback == null) {
-						continue;
+				callback.onRichTooltip(new JemiRecipeSlot(role, stack), tooltip);
+				lines = tooltip.getTextLines();
+			}
+			readFluidAmount(stack, lines);
+		}
+	}
+
+	private static void readFluidAmount(EmiStack stack, List<Component> lines) {
+		// Ignore capacity and other descriptions below the name and amount.
+		for (int i = 0; i < Math.min(2, lines.size()); i++) {
+			Component line = lines.get(i);
+			if (line == null) {
+				continue;
+			}
+			Matcher matcher = FLUID_END.matcher(line.getString());
+			if (matcher.find()) {
+				try {
+					long amount = Long.parseLong(matcher.group(2).replace(",", ""));
+					if (amount > 0 && amount != stack.getAmount()) {
+						stack.setAmount(amount);
 					}
-					base.add(stack.getName());
-					base.add(EmiPort.literal(""));
-				}
-				if (richTooltipCallback != null) {
-					JemiRecipeSlot jsr = new JemiRecipeSlot(role, stack);
-					JemiTooltipBuilder builder = new JemiTooltipBuilder();
-					builder.addAll(base);
-					richTooltipCallback.onRichTooltip(jsr, builder);
-					base = builder.toLegacyToComponents();
-				}
-				for (int i = 0; i < 2 && i < base.size(); i++) {
-					Component t = base.get(i);
-					if (t != null) {
-						Matcher m = FLUID_END.matcher(t.getString());
-						if (m.find()) {
-							long amount = Long.parseLong(m.group(2).replace(",", ""));
-							if (amount != stack.getAmount()) {
-								stack.setAmount(amount);
-							}
-						}
-					}
+					return;
+				} catch (NumberFormatException e) {
+					// A mod's tooltip may contain a number outside the range of a long.
 				}
 			}
 		}
@@ -96,9 +107,6 @@ public class JemiIngredientAcceptor implements IIngredientAcceptor<JemiIngredien
 	public ContextMap getContextMap() {
 		Minecraft mc = Minecraft.getInstance();
 		Level level = mc.level;
-		// SlotDisplayContext.fromLevel dereferences the level, so fall back to an
-		// empty context (all keys in SlotDisplayContext.CONTEXT are optional) when
-		// no world is loaded yet.
 		return level != null
 			? SlotDisplayContext.fromLevel(level)
 			: ContextMap.EMPTY;
@@ -234,24 +242,19 @@ public class JemiIngredientAcceptor implements IIngredientAcceptor<JemiIngredien
 	}
 
 	@Override
-	// Third-party legacy JEI renderers still implement the older tooltip signature.
-	@SuppressWarnings({"rawtypes", "unchecked", "removal"})
+	@SuppressWarnings("removal")
 	public JemiIngredientAcceptor addTypedIngredients(List<ITypedIngredient<?>> ingredients) {
-		for (ITypedIngredient<?> i : ingredients) {
-			add(((IIngredientType) i.getType()), i.getIngredient());
+		for (ITypedIngredient<?> ingredient : ingredients) {
+			addStack(JemiUtil.getStack(ingredient));
 		}
 		return this;
 	}
 
 	@Override
-	// Third-party legacy JEI renderers still implement the older tooltip signature.
-	@SuppressWarnings({"rawtypes", "unchecked", "removal"})
+	@SuppressWarnings("removal")
 	public JemiIngredientAcceptor addOptionalTypedIngredients(List<Optional<ITypedIngredient<?>>> ingredients) {
-		for (Optional<ITypedIngredient<?>> opt : ingredients) {
-			if (opt.isPresent()) {
-				ITypedIngredient<?> i = opt.get();
-				add(((IIngredientType) i.getType()), i.getIngredient());
-			}
+		for (Optional<ITypedIngredient<?>> ingredient : ingredients) {
+			ingredient.ifPresent(value -> addStack(JemiUtil.getStack(value)));
 		}
 		return this;
 	}

@@ -98,7 +98,6 @@ public class MicroTextRenderer {
 		float g = (((color & 0x0000FF00) >>  8) & 0xFF) / 255f;
 		float b = (((color & 0x000000FF) >>  0) & 0xFF) / 255f;
 		context.push();
-		context.disableBlend();
 		for (int i = 0; i < string.length(); i++) {
 			MicroChar c = MICRO_CHARS.get(string.charAt(i));
 			if (c == null) {
@@ -113,7 +112,6 @@ public class MicroTextRenderer {
 		}
 		context.pop();
 	}
-
 
 	private static String getConstrainedAmount(long amount, int constraint, List<UnitScale> scales) {
 		String astring = "" + amount;

@@ -43,6 +43,10 @@ public class JemiStack<T> extends EmiStack {
 		}
 	}
 
+	IIngredientType<T> getJeiType() {
+		return type;
+	}
+
 	public String getJeiUid() {
 		return String.valueOf(helper.getUid(ingredient, UidContext.Ingredient));
 	}
@@ -60,7 +64,12 @@ public class JemiStack<T> extends EmiStack {
 
 	@Override
 	public JemiStack<T> copy() {
-		return new JemiStack<T>(type, helper, renderer, helper.copyIngredient(ingredient));
+		JemiStack<T> copy = new JemiStack<>(type, helper, renderer, helper.copyIngredient(ingredient));
+		copy.setAmount(getAmount());
+		copy.setChance(getChance());
+		copy.setRemainder(getRemainder().copy());
+		copy.comparison = comparison;
+		return copy;
 	}
 
 	@Override
@@ -83,14 +92,12 @@ public class JemiStack<T> extends EmiStack {
 		return helper.getIdentifier(ingredient);
 	}
 
-	// Legacy JEI tooltip callback is retained for third-party renderer compatibility.
 	@SuppressWarnings("removal")
 	@Override
 	public List<Component> getTooltipText() {
 		return renderer.getTooltip(ingredient, TooltipFlag.NORMAL);
 	}
 
-	// See above: migrate with the JEI 26.3 tooltip context API in a tested follow-up.
 	@SuppressWarnings("removal")
 	@Override
 	public List<ClientTooltipComponent> getTooltip() {
